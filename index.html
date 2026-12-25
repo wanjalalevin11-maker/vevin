@@ -1,756 +1,114 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#d97757">
-  <title>Vevin</title>
-  <link rel="manifest" href="manifest.json">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✦</text></svg>">
-  <style>
-    :root, [data-theme="light"] {
-      --bg: #f7f7f4;
-      --surface: #ffffff;
-      --surface-2: #f0f0eb;
-      --text: #1a1a1a;
-      --text-secondary: #5c5c5c;
-      --muted: #8a8a8a;
-      --border: #e5e5e0;
-      --accent: #d97757;
-      --accent-soft: #f5e6e0;
-      --user-bg: #e8e6df;
-      --shadow: 0 1px 3px rgba(0,0,0,.04);
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vevin AI</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0f766e">
+<style>
+:root{--bg:#fff;--side:#eef4f3;--fg:#14201f;--mute:#5d6f6d;--line:#d5e2e0;--me:#e3efed;--accent:#0f766e}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#172120;--side:#101817;--fg:#e6efee;--mute:#93a7a4;--line:#2b3b39;--me:#22312f;--accent:#2dd4bf}}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{display:flex;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+aside{width:250px;flex:none;background:var(--side);padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+.row{display:flex;gap:4px}.row button{border:0;text-align:left}.row .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row.on{background:var(--me);border-radius:8px}
+main{flex:1;min-width:0;display:flex;flex-direction:column}
+header{display:flex;gap:10px;align-items:center;padding:calc(8px + env(safe-area-inset-top)) 12px 8px}
+#menu{display:none}
+#chat{flex:1;overflow-y:auto;padding:12px}
+.col{max-width:720px;margin:0 auto}
+.user{white-space:pre-wrap;background:var(--me);border-radius:18px;padding:8px 16px;margin:16px 0 16px auto;width:fit-content;max-width:85%}
+.assistant{overflow-wrap:anywhere}
+pre{position:relative;background:var(--side);padding:36px 12px 12px;border-radius:8px;overflow-x:auto}
+pre button{position:absolute;top:4px;right:4px;font-size:12px}
+table{border-collapse:collapse;display:block;overflow-x:auto}td,th{border:1px solid var(--line);padding:4px 8px}
+.tools button{font-size:13px;color:var(--mute);margin-right:6px}
+h1{text-align:center;margin-top:22vh;font-weight:600}
+form{display:flex;gap:8px;align-items:flex-end;width:100%;max-width:744px;margin:0 auto;padding:8px 12px calc(12px + env(safe-area-inset-bottom))}
+textarea{flex:1;resize:none;max-height:160px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:22px;padding:10px 16px}
+#go{background:var(--accent);color:var(--bg);border:0;border-radius:22px;padding:10px 18px}
+@media(max-width:700px){aside{position:fixed;inset:0 auto 0 0;z-index:2;display:none}aside.open{display:flex}#menu{display:block}}
+</style></head><body>
+<aside id="side"><button id="new">New chat</button><div id="list"></div></aside>
+<main>
+<header><button id="menu">Chats</button><strong>Vevin</strong></header>
+<div id="chat"><div class="col" id="col"></div></div>
+<form id="form"><textarea id="input" rows="1" placeholder="Message Vevin" aria-label="Message"></textarea><button id="go">Send</button></form>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<script>
+const API="https://vevin-ai.wanjalalevin11.workers.dev",KEY="vevin_chats",TOKEN="vevin_access_token";
+const $=id=>document.getElementById(id);
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+let chats=[],cur,ctl;
+try{chats=JSON.parse(localStorage.getItem(KEY))||[];
+  if(!chats.length){const old=JSON.parse(localStorage.getItem("vevin_offline_v1"))||[];
+    if(old.length)chats=[{id:1,title:"Earlier chat",msgs:old.map(m=>({role:m.who,content:m.text}))}];}}catch{}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(chats))}catch{}};
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e};
+const button=(text,fn,cls)=>{const b=el("button",cls,text);b.type="button";b.onclick=fn;return b};
+function format(node,text){
+  if(window.marked&&window.DOMPurify)node.innerHTML=DOMPurify.sanitize(marked.parse(text,{breaks:true}),{FORBID_TAGS:["img","style","form"]});
+  else{node.style.whiteSpace="pre-wrap";node.textContent=text}
+}
+function decorate(node){
+  node.querySelectorAll("pre").forEach(p=>{const code=p.innerText;p.append(button("Copy code",()=>navigator.clipboard.writeText(code)))});
+}
+function list(){
+  $("list").replaceChildren(...chats.map(c=>{const r=el("div","row"+(c===cur?" on":""));
+    r.append(button(c.title,()=>{if(ctl)return;cur=c;$("side").classList.remove("open");draw()},"t"),
+      button("✕",()=>{if(ctl||!confirm("Delete this chat?"))return;chats=chats.filter(x=>x!==c);if(cur===c)cur=null;save();draw()}));
+    return r}));
+}
+function draw(){
+  list();const col=$("col");col.replaceChildren();
+  if(!cur||!cur.msgs.length){col.append(el("h1","","How can I help you today?"));return}
+  cur.msgs.forEach((m,i)=>{
+    const d=el("div",m.role);col.append(d);
+    if(m.role==="user"){d.textContent=m.content;return}
+    format(d,m.content);decorate(d);
+    const tools=el("div","tools");tools.append(button("Copy",()=>navigator.clipboard.writeText(m.content)));
+    if(i===cur.msgs.length-1)tools.append(button("Try again",()=>{if(ctl)return;cur.msgs.pop();answer()}));
+    col.append(tools);
+  });
+  $("chat").scrollTop=$("chat").scrollHeight;
+}
+async function answer(){
+  draw();const chat=cur;
+  const out=el("div","assistant","Thinking…");$("col").append(out);$("chat").scrollTop=$("chat").scrollHeight;
+  ctl=new AbortController();$("go").textContent="Stop";
+  let text="",error="";
+  const messages=chat.msgs.slice(-20).map(m=>({role:m.role,content:m.content.slice(0,4000)}));
+  while(messages.length>1&&new TextEncoder().encode(JSON.stringify(messages)).length>60000)messages.shift();
+  try{
+    let token=localStorage.getItem(TOKEN)||(prompt("Enter your Vevin access token")||"").trim();
+    if(!token)throw new Error("No access token entered.");
+    const res=await fetch(API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({messages,stream:true})});
+    if(res.status===401)localStorage.removeItem(TOKEN);
+    if(!res.ok)throw new Error((await res.json().catch(()=>({}))).error||"Request failed ("+res.status+")");
+    localStorage.setItem(TOKEN,token);
+    const reader=res.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buf="";
+    for(;;){const{done,value}=await reader.read();if(done)break;
+      const lines=(buf+value).split("\n");buf=lines.pop();
+      for(const line of lines){if(!line.startsWith("data:")||line.includes("[DONE]"))continue;
+        try{const j=JSON.parse(line.slice(5));text+=j.choices?.[0]?.delta?.content||j.response||""}catch{}}
+      if(text){const box=$("chat"),low=box.scrollHeight-box.scrollTop-box.clientHeight<80;format(out,text);if(low)box.scrollTop=box.scrollHeight}
     }
-    [data-theme="dark"] {
-      --bg: #1a1a1a;
-      --surface: #262624;
-      --surface-2: #30302e;
-      --text: #f0f0eb;
-      --text-secondary: #b0b0a8;
-      --muted: #7a7a72;
-      --border: #3a3a36;
-      --accent: #e8a087;
-      --accent-soft: #3d2e28;
-      --user-bg: #3a3a36;
-      --shadow: 0 1px 3px rgba(0,0,0,.3);
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      min-height: 100vh;
-      background: var(--bg);
-      color: var(--text);
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      display: flex;
-      flex-direction: column;
-      line-height: 1.55;
-      transition: background .25s, color .25s;
-    }
-    header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 14px 24px;
-      border-bottom: 1px solid var(--border);
-      background: var(--surface);
-      position: sticky;
-      top: 0;
-      z-index: 10;
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 600;
-      font-size: 17px;
-      letter-spacing: -0.3px;
-    }
-    .logo {
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
-      background: var(--accent);
-      display: grid;
-      place-items: center;
-      color: white;
-      font-size: 14px;
-      font-weight: 700;
-    }
-    .header-actions { display: flex; align-items: center; gap: 8px; }
-    .icon-btn {
-      background: transparent;
-      border: 1px solid transparent;
-      color: var(--text-secondary);
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      cursor: pointer;
-      display: grid;
-      place-items: center;
-      font-size: 16px;
-      transition: all .15s;
-    }
-    .icon-btn:hover { background: var(--surface-2); color: var(--text); }
-    .status {
-      font-size: 12px;
-      color: var(--muted);
-      padding: 4px 10px;
-      border-radius: 99px;
-      background: var(--surface-2);
-    }
-    .status.ready { color: #2d6a4f; background: #d8f3dc; }
-    [data-theme="dark"] .status.ready { color: #95d5b2; background: #1b4332; }
-    .status.offline { color: #9a3412; background: #ffedd5; }
-    [data-theme="dark"] .status.offline { color: #fdba74; background: #431407; }
-    .status.loading { color: var(--accent); }
-
-    .progress-wrap {
-      display: none;
-      padding: 8px 24px;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-    }
-    .progress-wrap.visible { display: block; }
-    .progress-bar-bg {
-      height: 3px;
-      background: var(--surface-2);
-      border-radius: 99px;
-      overflow: hidden;
-    }
-    .progress-bar {
-      height: 100%;
-      width: 0%;
-      background: var(--accent);
-      border-radius: 99px;
-      transition: width .3s;
-    }
-    .progress-text {
-      font-size: 12px;
-      color: var(--muted);
-      margin-top: 6px;
-      text-align: center;
-    }
-
-    #chat {
-      flex: 1;
-      overflow-y: auto;
-      padding: 32px 16px 40px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 28px;
-    }
-    .message-wrapper {
-      width: 100%;
-      max-width: 720px;
-      display: flex;
-      gap: 14px;
-      animation: fadeUp .3s ease;
-    }
-    @keyframes fadeUp {
-      from { opacity: 0; transform: translateY(8px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    .message-wrapper.user { flex-direction: row-reverse; }
-    .avatar {
-      flex: 0 0 32px;
-      height: 32px;
-      border-radius: 50%;
-      display: grid;
-      place-items: center;
-      font-size: 13px;
-      font-weight: 600;
-      margin-top: 2px;
-    }
-    .assistant .avatar { background: var(--accent); color: white; }
-    .user .avatar { background: var(--user-bg); color: var(--text); }
-    .bubble {
-      flex: 1;
-      font-size: 15.5px;
-      line-height: 1.65;
-      color: var(--text);
-    }
-    .user .bubble {
-      background: var(--user-bg);
-      padding: 12px 16px;
-      border-radius: 18px;
-      max-width: 85%;
-    }
-    .bubble strong { font-weight: 600; }
-    .bubble em { font-style: italic; }
-    .bubble code {
-      background: var(--surface-2);
-      padding: 2px 6px;
-      border-radius: 5px;
-      font-size: 13.5px;
-      font-family: ui-monospace, monospace;
-    }
-    .bubble pre {
-      background: var(--surface-2);
-      padding: 14px 16px;
-      border-radius: 10px;
-      overflow-x: auto;
-      margin: 12px 0;
-      font-size: 13.5px;
-    }
-    .bubble pre code { background: none; padding: 0; }
-    .bubble ul, .bubble ol { padding-left: 1.4em; margin: 0.6em 0; }
-    .bubble a { color: var(--accent); }
-
-    .meta {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-top: 6px;
-      font-size: 12px;
-      color: var(--muted);
-    }
-    .user .meta { justify-content: flex-end; }
-    .copy-btn {
-      background: none;
-      border: none;
-      color: var(--muted);
-      cursor: pointer;
-      font-size: 12px;
-      padding: 2px 6px;
-      border-radius: 4px;
-      opacity: 0;
-      transition: opacity .15s;
-    }
-    .message-wrapper:hover .copy-btn { opacity: 1; }
-    .copy-btn:hover { color: var(--text); }
-
-    .thinking {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      color: var(--muted);
-      font-size: 14px;
-    }
-    .thinking-dots span {
-      display: inline-block;
-      width: 5px;
-      height: 5px;
-      background: var(--muted);
-      border-radius: 50%;
-      margin-right: 3px;
-      animation: blink 1.4s infinite both;
-    }
-    .thinking-dots span:nth-child(2) { animation-delay: .2s; }
-    .thinking-dots span:nth-child(3) { animation-delay: .4s; }
-    @keyframes blink {
-      0%, 80%, 100% { opacity: .3; }
-      40% { opacity: 1; }
-    }
-
-    .welcome {
-      max-width: 560px;
-      text-align: center;
-      padding: 60px 20px 40px;
-    }
-    .welcome h1 {
-      font-size: 28px;
-      font-weight: 600;
-      letter-spacing: -0.5px;
-      margin-bottom: 12px;
-    }
-    .welcome p {
-      color: var(--text-secondary);
-      font-size: 16px;
-      line-height: 1.6;
-      margin-bottom: 28px;
-    }
-    .suggestions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      justify-content: center;
-      margin-bottom: 28px;
-    }
-    .suggestions button {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--text);
-      border-radius: 12px;
-      padding: 11px 16px;
-      font-size: 14px;
-      cursor: pointer;
-      transition: all .15s;
-      box-shadow: var(--shadow);
-    }
-    .suggestions button:hover {
-      border-color: var(--accent);
-      background: var(--accent-soft);
-    }
-    .load-btn {
-      background: var(--accent);
-      color: white;
-      border: none;
-      border-radius: 12px;
-      padding: 12px 24px;
-      font-size: 14.5px;
-      font-weight: 500;
-      cursor: pointer;
-    }
-    .load-btn:hover { filter: brightness(1.08); }
-    .load-btn:disabled { opacity: .5; cursor: not-allowed; }
-
-    .composer-area {
-      padding: 0 16px 24px;
-      display: flex;
-      justify-content: center;
-    }
-    .composer {
-      width: 100%;
-      max-width: 720px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      box-shadow: 0 4px 20px rgba(0,0,0,.06);
-      padding: 12px 14px;
-      display: flex;
-      align-items: flex-end;
-      gap: 10px;
-    }
-    .composer:focus-within {
-      border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
-    }
-    #prompt {
-      flex: 1;
-      border: none;
-      outline: none;
-      background: transparent;
-      color: var(--text);
-      font: inherit;
-      font-size: 15.5px;
-      resize: none;
-      max-height: 160px;
-      min-height: 24px;
-      line-height: 1.5;
-      padding: 4px 0;
-    }
-    #prompt::placeholder { color: var(--muted); }
-    .composer-actions { display: flex; align-items: center; gap: 6px; }
-    .mic-btn, .send-btn {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      border: none;
-      cursor: pointer;
-      display: grid;
-      place-items: center;
-      font-size: 16px;
-    }
-    .mic-btn { background: transparent; color: var(--muted); }
-    .mic-btn:hover { color: var(--text); background: var(--surface-2); }
-    .mic-btn.listening { color: #c1121f; }
-    .send-btn { background: var(--accent); color: white; }
-    .send-btn:disabled { opacity: .4; cursor: not-allowed; }
-
-    .footer-note {
-      text-align: center;
-      font-size: 12px;
-      color: var(--muted);
-      padding: 0 16px 16px;
-    }
-
-    @media (max-width: 600px) {
-      header { padding: 12px 14px; }
-      #chat { padding: 20px 12px 30px; }
-      .composer-area { padding: 0 12px 16px; }
-      .welcome h1 { font-size: 24px; }
-    }
-  </style>
-</head>
-<body>
-  <header>
-    <div class="brand">
-      <div class="logo">V</div>
-      Vevin
-    </div>
-    <div class="header-actions">
-      <button class="icon-btn" id="theme-btn" title="Toggle theme">◐</button>
-      <button class="icon-btn" id="clear-btn" title="New chat">＋</button>
-      <div class="status" id="status">Checking…</div>
-    </div>
-  </header>
-
-  <div class="progress-wrap" id="progress-wrap">
-    <div class="progress-bar-bg"><div class="progress-bar" id="progress-bar"></div></div>
-    <div class="progress-text" id="progress-text">Preparing model…</div>
-  </div>
-
-  <section id="chat"></section>
-
-  <div class="composer-area">
-    <div class="composer">
-      <textarea id="prompt" rows="1" placeholder="Message Vevin..." maxlength="4000"></textarea>
-      <div class="composer-actions">
-        <button type="button" class="mic-btn" id="mic-btn" title="Voice input">🎤</button>
-        <button type="button" class="send-btn" id="send-btn" title="Send">↑</button>
-      </div>
-    </div>
-  </div>
-  <div class="footer-note" id="footer-note">Works online & offline • Online messages go to the cloud</div>
-
-  <script type="module">
-    const API_URL = "https://vevin-ai.wanjalalevin11.workers.dev";
-    const TOKEN_KEY = "vevin_access_token";
-
-    // Register service worker for offline support
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
-    }
-
-    const chat = document.getElementById("chat");
-    const promptInput = document.getElementById("prompt");
-    const sendBtn = document.getElementById("send-btn");
-    const micBtn = document.getElementById("mic-btn");
-    const themeBtn = document.getElementById("theme-btn");
-    const clearBtn = document.getElementById("clear-btn");
-    const statusEl = document.getElementById("status");
-    const progressWrap = document.getElementById("progress-wrap");
-    const progressBar = document.getElementById("progress-bar");
-    const progressText = document.getElementById("progress-text");
-    const footerNote = document.getElementById("footer-note");
-
-    const STORAGE_KEY = "vevin_offline_v1";
-    const THEME_KEY = "vevin_theme";
-
-    let engine = null;
-    let isModelReady = false;
-    let isGenerating = false;
-    let recognition = null;
-
-    // Theme
-    function setTheme(t) {
-      document.documentElement.setAttribute("data-theme", t);
-      localStorage.setItem(THEME_KEY, t);
-      themeBtn.textContent = t === "dark" ? "◑" : "◐";
-    }
-    setTheme(localStorage.getItem(THEME_KEY) || "light");
-    themeBtn.onclick = () => setTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
-
-    // Online / Offline status
-    function updateConnectionStatus() {
-      if (!navigator.onLine) {
-        statusEl.textContent = isModelReady ? "Offline • Local AI" : "Offline • Basic mode";
-        statusEl.className = "status offline";
-        footerNote.textContent = "You are offline. Using cached model or basic replies.";
-      } else if (isModelReady) {
-        statusEl.textContent = "Online • Local AI ready";
-        statusEl.className = "status ready";
-        footerNote.textContent = "Running locally in your browser. Fully private.";
-      } else {
-        statusEl.textContent = "Online";
-        statusEl.className = "status";
-        footerNote.textContent = "Online messages go to the cloud model";
-      }
-    }
-    window.addEventListener("online", updateConnectionStatus);
-    window.addEventListener("offline", updateConnectionStatus);
-    updateConnectionStatus();
-
-    // Auto-resize
-    promptInput.addEventListener("input", () => {
-      promptInput.style.height = "auto";
-      promptInput.style.height = Math.min(promptInput.scrollHeight, 160) + "px";
-    });
-
-    // Markdown
-    function escapeHtml(s) {
-      return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-    }
-    function renderMarkdown(text) {
-      let h = escapeHtml(text);
-      h = h.replace(/```([\s\S]*?)```/g, (_, c) => `<pre><code>${c.trim()}</code></pre>`);
-      h = h.replace(/`([^`]+)`/g, "<code>$1</code>");
-      h = h.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-      h = h.replace(/\*([^*]+)\*/g, "<em>$1</em>");
-      h = h.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
-      h = h.replace(/^\s*[-•]\s+(.+)$/gm, "<li>$1</li>");
-      h = h.replace(/(<li>.*<\/li>)/gs, "<ul>$1</ul>");
-      h = h.replace(/\n\n/g, "</p><p>");
-      h = h.replace(/\n/g, "<br>");
-      return `<p>${h}</p>`;
-    }
-
-    function createWelcome() {
-      const el = document.createElement("div");
-      el.className = "welcome";
-      el.id = "welcome";
-      el.innerHTML = `
-        <h1>How can I help you today?</h1>
-        <p>I’m Vevin. I work both online and offline. Load the local model once (while online) and you can use real AI even without internet.</p>
-        <div class="suggestions">
-          <button data-prompt="Explain quantum computing simply">Explain quantum computing simply</button>
-          <button data-prompt="Help me outline a short story">Help me outline a short story</button>
-          <button data-prompt="What are some good habits for focus?">Good habits for focus</button>
-          <button data-prompt="Write a friendly email declining a meeting">Write a polite decline email</button>
-        </div>
-        <button class="load-btn" id="load-btn">Load local AI model</button>
-      `;
-      chat.appendChild(el);
-      el.querySelectorAll("[data-prompt]").forEach(b => b.onclick = () => send(b.dataset.prompt));
-      document.getElementById("load-btn").onclick = loadModel;
-    }
-
-    function addMessage(text, who, { streaming = false } = {}) {
-      document.getElementById("welcome")?.remove();
-      const wrap = document.createElement("div");
-      wrap.className = `message-wrapper ${who}`;
-      if (streaming) wrap.id = "streaming";
-
-      const avatar = document.createElement("div");
-      avatar.className = "avatar";
-      avatar.textContent = who === "user" ? "You" : "V";
-
-      const bubble = document.createElement("div");
-      bubble.className = "bubble";
-      if (who === "assistant") bubble.innerHTML = renderMarkdown(text);
-      else bubble.textContent = text;
-
-      const meta = document.createElement("div");
-      meta.className = "meta";
-      if (who === "assistant" && !streaming) {
-        const copy = document.createElement("button");
-        copy.className = "copy-btn";
-        copy.textContent = "Copy";
-        copy.onclick = () => {
-          navigator.clipboard.writeText(text);
-          copy.textContent = "Copied";
-          setTimeout(() => copy.textContent = "Copy", 1200);
-        };
-        meta.appendChild(copy);
-      }
-
-      const content = document.createElement("div");
-      content.style.flex = "1";
-      content.append(bubble, meta);
-      wrap.append(avatar, content);
-      chat.appendChild(wrap);
-      chat.scrollTop = chat.scrollHeight;
-      return { wrap, bubble };
-    }
-
-    function showThinking() {
-      const wrap = document.createElement("div");
-      wrap.className = "message-wrapper assistant";
-      wrap.id = "thinking";
-      wrap.innerHTML = `
-        <div class="avatar">V</div>
-        <div class="thinking">
-          <div class="thinking-dots"><span></span><span></span><span></span></div>
-          Thinking…
-        </div>
-      `;
-      chat.appendChild(wrap);
-      chat.scrollTop = chat.scrollHeight;
-    }
-    function hideThinking() { document.getElementById("thinking")?.remove(); }
-
-    function persist() {
-      const msgs = [];
-      chat.querySelectorAll(".message-wrapper").forEach(w => {
-        if (w.id === "thinking" || w.id === "streaming") return;
-        const who = w.classList.contains("user") ? "user" : "assistant";
-        const text = w.querySelector(".bubble").innerText;
-        msgs.push({ who, text });
-      });
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(msgs));
-    }
-
-    function restore() {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return createWelcome();
-      try {
-        const msgs = JSON.parse(raw);
-        if (!msgs.length) return createWelcome();
-        msgs.forEach(m => addMessage(m.text, m.who));
-      } catch { createWelcome(); }
-    }
-
-    clearBtn.onclick = () => {
-      if (!confirm("Start a new conversation?")) return;
-      localStorage.removeItem(STORAGE_KEY);
-      chat.innerHTML = "";
-      createWelcome();
-      promptInput.focus();
-    };
-
-    function getRuleReply(msg) {
-      const m = msg.toLowerCase();
-      if (/^(hi|hello|hey)\b/.test(m)) return "Hello. How can I help you today?";
-      if (m.includes("who are you")) return "I’m Vevin, a helpful assistant that works both online and offline. Once you load the local model, I can think more deeply even without internet.";
-      if (m.includes("what can you do")) return "I can help with writing, explaining ideas, brainstorming, studying, and more. Load the local AI model while you have internet — after that it works offline too.";
-      return `I understand you’re asking about “${msg}”.\n\nI’m currently in basic mode. For better answers, load the local AI model (requires internet only the first time). After that I work fully offline.`;
-    }
-
-    async function loadModel() {
-      const btn = document.getElementById("load-btn");
-      if (btn) btn.disabled = true;
-      statusEl.textContent = "Loading model…";
-      statusEl.className = "status loading";
-      progressWrap.classList.add("visible");
-
-      try {
-        const { CreateMLCEngine } = await import("https://esm.run/@mlc-ai/web-llm");
-        engine = await CreateMLCEngine("Llama-3.2-1B-Instruct-q4f16_1-MLC", {
-          initProgressCallback: (p) => {
-            const pct = Math.round((p.progress || 0) * 100);
-            progressBar.style.width = pct + "%";
-            progressText.textContent = p.text || `Loading… ${pct}%`;
-          }
-        });
-        isModelReady = true;
-        progressWrap.classList.remove("visible");
-        if (btn) btn.remove();
-        updateConnectionStatus();
-      } catch (err) {
-        console.error(err);
-        statusEl.textContent = "Load failed";
-        progressText.textContent = "Could not load model. Try Chrome or Edge with WebGPU.";
-        if (btn) btn.disabled = false;
-      }
-    }
-
-    // Recent conversation, trimmed to the Worker's limits
-    function getHistory() {
-      const list = [...chat.querySelectorAll(".message-wrapper")]
-        .filter(w => w.id !== "thinking" && w.id !== "streaming")
-        .map(w => ({
-          role: w.classList.contains("user") ? "user" : "assistant",
-          content: w.querySelector(".bubble").innerText.trim().slice(0, 4000)
-        }))
-        .filter(m => m.content)
-        .slice(-20);
-      const size = () => new TextEncoder().encode(JSON.stringify({ messages: list })).length;
-      while (list.length > 1 && size() > 60000) list.shift();
-      return list;
-    }
-
-    async function askCloud(messages) {
-      let token = localStorage.getItem(TOKEN_KEY);
-      if (!token) {
-        token = (prompt("Enter your Vevin access token") || "").trim();
-        if (!token) throw new Error("No access token entered.");
-      }
-      const res = await fetch(API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
-        body: JSON.stringify({ messages }),
-        signal: AbortSignal.timeout(60000)
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.status === 401) localStorage.removeItem(TOKEN_KEY);
-      if (!res.ok) throw new Error(data.error || "Request failed (" + res.status + ")");
-      localStorage.setItem(TOKEN_KEY, token);
-      return data.content;
-    }
-
-    async function send(text) {
-      const message = (text || promptInput.value).trim();
-      if (!message || isGenerating) return;
-
-      addMessage(message, "user");
-      promptInput.value = "";
-      promptInput.style.height = "auto";
-      isGenerating = true;
-      sendBtn.disabled = true;
-      showThinking();
-
-      const history = getHistory();
-      try {
-        let cloudReply = null, cloudError = "";
-        if (navigator.onLine) {
-          try { cloudReply = await askCloud(history); }
-          catch (err) { console.error(err); cloudError = err.message; }
-        }
-        if (cloudReply) {
-          hideThinking();
-          addMessage(cloudReply, "assistant");
-          footerNote.textContent = "Answered by the cloud model.";
-        } else if (isModelReady && engine) {
-          footerNote.textContent = "Answered locally in your browser.";
-          hideThinking();
-          const { bubble } = addMessage("", "assistant", { streaming: true });
-          let full = "";
-
-          const stream = await engine.chat.completions.create({
-            messages: [
-              { role: "system", content: "You are Vevin, a helpful, clear, and thoughtful AI assistant. Be concise when possible, warm, and honest. Use markdown when helpful." },
-              ...history
-            ],
-            stream: true,
-            temperature: 0.7
-          });
-
-          for await (const chunk of stream) {
-            const delta = chunk.choices[0]?.delta?.content || "";
-            full += delta;
-            bubble.innerHTML = renderMarkdown(full);
-            chat.scrollTop = chat.scrollHeight;
-          }
-          document.getElementById("streaming")?.removeAttribute("id");
-          const meta = bubble.parentElement.querySelector(".meta");
-          const copy = document.createElement("button");
-          copy.className = "copy-btn";
-          copy.textContent = "Copy";
-          copy.onclick = () => {
-            navigator.clipboard.writeText(full);
-            copy.textContent = "Copied";
-            setTimeout(() => copy.textContent = "Copy", 1200);
-          };
-          meta.appendChild(copy);
-        } else {
-          hideThinking();
-          addMessage(cloudError ? "Couldn’t reach the cloud model: " + cloudError : getRuleReply(message), "assistant");
-        }
-      } catch (err) {
-        hideThinking();
-        addMessage("Something went wrong. Please try again.", "assistant");
-        console.error(err);
-      }
-
-      isGenerating = false;
-      sendBtn.disabled = false;
-      persist();
-      promptInput.focus();
-    }
-
-    sendBtn.onclick = () => send();
-    promptInput.addEventListener("keydown", e => {
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        send();
-      }
-    });
-
-    // Voice
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SpeechRecognition) {
-      recognition = new SpeechRecognition();
-      recognition.continuous = false;
-      recognition.interimResults = false;
-      recognition.onresult = (e) => {
-        promptInput.value = e.results[0][0].transcript;
-        promptInput.dispatchEvent(new Event("input"));
-        micBtn.classList.remove("listening");
-      };
-      recognition.onerror = recognition.onend = () => micBtn.classList.remove("listening");
-      micBtn.onclick = () => {
-        if (micBtn.classList.contains("listening")) {
-          recognition.stop();
-          return;
-        }
-        micBtn.classList.add("listening");
-        recognition.start();
-      };
-    } else {
-      micBtn.style.display = "none";
-    }
-
-    restore();
-    promptInput.focus();
-  </script>
-</body>
-</html>
+    if(!text)error="The reply was empty. Try again.";
+  }catch(e){if(e.name!=="AbortError")error=navigator.onLine?e.message:"You’re offline. Reconnect and try again."}
+  ctl=null;$("go").textContent="Send";
+  if(text||error)chat.msgs.push({role:"assistant",content:text||"⚠️ "+error});
+  save();draw();
+}
+$("form").onsubmit=e=>{e.preventDefault();
+  if(ctl){ctl.abort();return}
+  const content=$("input").value.trim();if(!content)return;
+  if(!cur){cur={id:Date.now(),title:content.slice(0,40),msgs:[]};chats.unshift(cur)}
+  cur.msgs.push({role:"user",content:content.slice(0,4000)});$("input").value="";$("input").style.height="";save();answer();
+};
+$("input").oninput=e=>{e.target.style.height="";e.target.style.height=e.target.scrollHeight+"px"};
+$("input").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&matchMedia("(pointer:fine)").matches){e.preventDefault();if(!ctl)$("form").requestSubmit()}};
+$("new").onclick=()=>{if(ctl)return;cur=null;$("side").classList.remove("open");draw()};
+$("menu").onclick=()=>$("side").classList.toggle("open");
+cur=chats[0];draw();
+</script></body></html>

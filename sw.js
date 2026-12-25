@@ -1,4 +1,4 @@
-const CACHE_NAME = "vevin-v2";
+const CACHE_NAME = "vevin-v3";
 const ASSETS = ["./", "./index.html", "./manifest.json"];
 
 self.addEventListener("install", (event) => {
@@ -20,7 +20,7 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
   if (req.method !== "GET") return;
-  if (url.origin !== self.location.origin && url.hostname !== "esm.run") return;
+  if (url.origin !== self.location.origin && url.hostname !== "cdn.jsdelivr.net") return;
   event.respondWith(
     fetch(req)
       .then((res) => {
