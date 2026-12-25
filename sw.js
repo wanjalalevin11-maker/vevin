@@ -1,14 +1,8 @@
-const CACHE_NAME = "vevin-v1";
-const ASSETS = [
-  "./",
-  "./index.html",
-  "./manifest.json"
-];
+const CACHE_NAME = "vevin-v2";
+const ASSETS = ["./", "./index.html", "./manifest.json"];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
-  );
+  event.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)));
   self.skipWaiting();
 });
 
@@ -21,10 +15,23 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+// Network first so updates arrive; cached copy when offline
 self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  const url = new URL(req.url);
+  if (req.method !== "GET") return;
+  if (url.origin !== self.location.origin && url.hostname !== "esm.run") return;
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      return cached || fetch(event.request).catch(() => caches.match("./index.html"));
-    })
+    fetch(req)
+      .then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          event.waitUntil(caches.open(CACHE_NAME).then((c) => c.put(req, copy)));
+        }
+        return res;
+      })
+      .catch(() =>
+        caches.match(req).then((hit) => hit || (req.mode === "navigate" ? caches.match("./index.html") : Response.error()))
+      )
   );
 });
