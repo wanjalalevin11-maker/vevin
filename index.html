@@ -393,7 +393,7 @@
   <div class="footer-note" id="footer-note">Works online & offline • Private by design</div>
 
   <script type="module">
-    import { CreateMLCEngine } from "https://esm.run/@mlc-ai/web-llm";
+    let CreateMLCEngine;
 
     // Register service worker for offline support
     if ("serviceWorker" in navigator) {
@@ -419,6 +419,25 @@
     let isModelReady = false;
     let isGenerating = false;
     let recognition = null;
+    let onlineUrl = localStorage.getItem("vevin_endpoint") || "";
+    let accessToken = "";
+    const settings = document.createElement("button");
+    settings.className = "icon-btn";
+    settings.textContent = "⚙";
+    settings.title = "Online AI settings";
+    document.querySelector(".header-actions").prepend(settings);
+    settings.onclick = () => {
+      const url = prompt("Worker URL (HTTPS):", onlineUrl);
+      if (url === null) return;
+      try {
+        const u = new URL(url);
+        if (u.protocol !== "https:" || u.username || u.password || u.search || u.hash) throw Error();
+        onlineUrl = u.href;
+        localStorage.setItem("vevin_endpoint", onlineUrl);
+      } catch { alert("Enter a valid HTTPS Worker URL."); return; }
+      accessToken = prompt("Private access token (this tab only):") || "";
+      updateConnectionStatus();
+    };
 
     // Theme
     function setTheme(t) {
@@ -431,7 +450,11 @@
 
     // Online / Offline status
     function updateConnectionStatus() {
-      if (!navigator.onLine) {
+      if (navigator.onLine && onlineUrl && accessToken) {
+        statusEl.textContent = "Online • AI configured";
+        statusEl.className = "status ready";
+        footerNote.textContent = "Messages are sent to the configured AI server.";
+      } else if (!navigator.onLine) {
         statusEl.textContent = isModelReady ? "Offline • Local AI" : "Offline • Basic mode";
         statusEl.className = "status offline";
         footerNote.textContent = "You are offline. Using cached model or basic replies.";
@@ -569,7 +592,7 @@
     }
 
     clearBtn.onclick = () => {
-      if (!confirm("Start a new conversation?")) return;
+      if (isGenerating || !confirm("Start a new conversation?")) return;
       localStorage.removeItem(STORAGE_KEY);
       chat.innerHTML = "";
       createWelcome();
@@ -596,6 +619,7 @@
       progressWrap.classList.add("visible");
 
       try {
+        if (!CreateMLCEngine) ({ CreateMLCEngine } = await import("https://esm.run/@mlc-ai/web-llm"));
         engine = await CreateMLCEngine("Llama-3.2-1B-Instruct-q4f16_1-MLC", {
           initProgressCallback: (p) => {
             const pct = Math.round((p.progress || 0) * 100);
@@ -665,7 +689,7 @@
         }
       } catch (err) {
         hideThinking();
-        addMessage("Something went wrong. Please try again.", "assistant");
+        addMessage("Could not get a reply. Check your connection, online settings and server configuration.", "assistant");
         console.error(err);
       }
 
