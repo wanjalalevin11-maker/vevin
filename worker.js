@@ -21,7 +21,8 @@ export default {
     const a = await hash(auth), b = await hash("Bearer " + env.APP_ACCESS_TOKEN);
     let diff = 0; for (let i=0;i<a.length;i++) diff |= a[i]^b[i];
     if (diff) return reply(401, {error:"Invalid access token"});
-    if (env.RATE_LIMITER) {
+    if (!env.RATE_LIMITER) return reply(503, {error:"Rate limiter not configured"});
+    {
       const limit = await env.RATE_LIMITER.limit({key:"vevin"});
       if (!limit.success) return reply(429, {error:"Rate limit reached"});
     }
