@@ -26,8 +26,10 @@ form{display:flex;gap:8px;align-items:flex-end;width:100%;max-width:744px;margin
 textarea{flex:1;resize:none;max-height:160px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:22px;padding:10px 16px}
 #go{background:var(--accent);color:var(--bg);border:0;border-radius:22px;padding:10px 18px}
 @media(max-width:700px){aside{position:fixed;inset:0 auto 0 0;z-index:2;display:none}aside.open{display:flex}#menu{display:block}}
+.ask button{display:block;width:100%;text-align:left;margin:6px 0;border-color:var(--accent)}
+.tv{font-size:24px}.tv .col,.tv form{max-width:1100px}.tv :focus{outline:4px solid var(--accent)}
 </style></head><body>
-<aside id="side"><button id="new">New chat</button><div id="list"></div></aside>
+<aside id="side"><button id="new">New chat</button><div id="list"></div><button id="tv">TV view</button><button id="info">TV info</button></aside>
 <main>
 <header><button id="menu">Chats</button><strong>Vevin</strong></header>
 <div id="chat"><div class="col" id="col"></div></div>
@@ -53,6 +55,14 @@ function format(node,text){
 function decorate(node){
   node.querySelectorAll("pre").forEach(p=>{const code=p.innerText;p.append(button("Copy code",()=>navigator.clipboard.writeText(code)))});
 }
+const ASK=/```ask\s*([\s\S]*?)```/;
+const visible=t=>t.replace(/```ask[\s\S]*$/,"").trim();
+function question(text){
+  try{const q=JSON.parse(text.match(ASK)[1]);if(typeof q.question==="string"&&Array.isArray(q.options))return q}catch{}
+}
+function send(content){
+  if(ctl||!cur)return;cur.msgs.push({role:"user",content});save();answer();
+}
 function list(){
   $("list").replaceChildren(...chats.map(c=>{const r=el("div","row"+(c===cur?" on":""));
     r.append(button(c.title,()=>{if(ctl)return;cur=c;$("side").classList.remove("open");draw()},"t"),
@@ -65,7 +75,12 @@ function draw(){
   cur.msgs.forEach((m,i)=>{
     const d=el("div",m.role);col.append(d);
     if(m.role==="user"){d.textContent=m.content;return}
-    format(d,m.content);decorate(d);
+    const q=question(m.content);
+    format(d,q?visible(m.content):m.content);decorate(d);
+    if(q){const card=el("div","ask");card.append(el("p","",q.question));
+      q.options.slice(0,4).forEach(o=>{const b=button(String(o),()=>send(String(o)));b.disabled=i!==cur.msgs.length-1;card.append(b)});
+      if(i===cur.msgs.length-1)card.append(el("small","","Or type your own answer below."));
+      d.append(card)}
     const tools=el("div","tools");tools.append(button("Copy",()=>navigator.clipboard.writeText(m.content)));
     if(i===cur.msgs.length-1)tools.append(button("Try again",()=>{if(ctl)return;cur.msgs.pop();answer()}));
     col.append(tools);
@@ -82,7 +97,7 @@ async function answer(){
   try{
     let token=localStorage.getItem(TOKEN)||(prompt("Enter your Vevin access token")||"").trim();
     if(!token)throw new Error("No access token entered.");
-    const res=await fetch(API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({messages,stream:true})});
+    const res=await fetch(API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({messages,stream:true,ask:true})});
     if(res.status===401)localStorage.removeItem(TOKEN);
     if(!res.ok)throw new Error((await res.json().catch(()=>({}))).error||"Request failed ("+res.status+")");
     localStorage.setItem(TOKEN,token);
@@ -92,7 +107,7 @@ async function answer(){
       const lines=(buf+value).split("\n");buf=lines.pop();
       for(const line of lines){if(!line.startsWith("data:")||line.includes("[DONE]"))continue;
         try{const j=JSON.parse(line.slice(5));text+=j.choices?.[0]?.delta?.content||j.response||""}catch{}}
-      if(text){const box=$("chat"),low=box.scrollHeight-box.scrollTop-box.clientHeight<80;format(out,text);if(low)box.scrollTop=box.scrollHeight}
+      if(text){const box=$("chat"),low=box.scrollHeight-box.scrollTop-box.clientHeight<80;format(out,visible(text)||"Thinking…");if(low)box.scrollTop=box.scrollHeight}
     }
     if(!text)error="The reply was empty. Try again.";
   }catch(e){if(e.name!=="AbortError")error=navigator.onLine?e.message:"You’re offline. Reconnect and try again."}
@@ -110,5 +125,13 @@ $("input").oninput=e=>{e.target.style.height="";e.target.style.height=e.target.s
 $("input").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&matchMedia("(pointer:fine)").matches){e.preventDefault();if(!ctl)$("form").requestSubmit()}};
 $("new").onclick=()=>{if(ctl)return;cur=null;$("side").classList.remove("open");draw()};
 $("menu").onclick=()=>$("side").classList.toggle("open");
+const tv=on=>{document.documentElement.classList.toggle("tv",on);try{localStorage.setItem("vevin_tv",on?"1":"")}catch{}};
+$("tv").onclick=()=>tv(!document.documentElement.classList.contains("tv"));
+try{tv(!!localStorage.getItem("vevin_tv")||location.hash==="#tv")}catch{}
+$("info").onclick=()=>{
+  if(ctl)return;cur=null;$("side").classList.remove("open");list();
+  const ua=navigator.userAgent,rows={"Browser details":ua,"VIDAA or Hisense named":/vidaa|hisense/i.test(ua)?"Yes":"No","Screen size":screen.width+" × "+screen.height,"Window size":innerWidth+" × "+innerHeight,"Language":navigator.language,"Online":navigator.onLine?"Yes":"No"};
+  $("col").replaceChildren(el("h2","","This device"),...Object.entries(rows).map(([k,v])=>{const p=el("p","assistant");p.append(el("strong","",k+": "),v);return p}));
+};
 cur=chats[0];draw();
 </script></body></html>
