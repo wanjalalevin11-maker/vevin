@@ -1,5 +1,5 @@
-const CACHE_NAME = "vevin-v5";
-const ASSETS = ["./", "./index.html", "./manifest.json"];
+const CACHE_NAME = "vevin-v11";
+const ASSETS = ["./", "./index.html", "./manifest.json", "./logo.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)));
