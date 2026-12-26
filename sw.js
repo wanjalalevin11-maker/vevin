@@ -1,4 +1,4 @@
-const CACHE_NAME = "vevin-v11";
+const CACHE_NAME = "vevin-v12";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./logo.png"];
 
 self.addEventListener("install", (event) => {
