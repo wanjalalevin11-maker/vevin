@@ -329,6 +329,21 @@ let chats=[],cur,ctl;
 try{chats=JSON.parse(localStorage.getItem(KEY))||[];
   if(!chats.length&&!session.email){const old=JSON.parse(localStorage.getItem("vevin_offline_v1"))||[];
     if(old.length)chats=[{id:1,title:"Earlier chat",msgs:old.map(m=>({role:m.who,content:m.text}))}];}}catch{}
+const DELETE_KEY="vevin_chat_deletions:"+(session.email||"local");
+function pendingDeletes(){try{return JSON.parse(localStorage.getItem(DELETE_KEY))||{all:false,ids:[]}}catch{return {all:false,ids:[]}}}
+function queueChatDelete(id){
+  const q=pendingDeletes();q.ids=[...new Set([...(q.ids||[]),String(id)])];try{localStorage.setItem(DELETE_KEY,JSON.stringify(q))}catch{}
+}
+function queueDeleteAll(){
+  try{localStorage.setItem(DELETE_KEY,JSON.stringify({all:true,ids:[]}))}catch{}
+}
+async function flushPendingDeletes(){
+  if(!session.token)return;
+  const q=pendingDeletes();
+  if(q.all)await cloudApi("/chats/delete-all",{});
+  else for(const id of q.ids||[])await cloudApi("/chats/delete",{id});
+  localStorage.removeItem(DELETE_KEY);
+}
 let syncTimer=null,syncing=false;
 async function cloudApi(path,body={}){
   const res=await fetch(API+path,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.token},body:JSON.stringify(body)});
@@ -339,7 +354,7 @@ async function cloudApi(path,body={}){
 async function syncChatToCloud(chat){
   if(!session.token||!chat)return;
   const safe={id:String(chat.id),title:chat.title||"New chat",agent:chat.agent||"",updated:Number(chat.updated)||Date.now(),
-    msgs:(Array.isArray(chat.msgs)?chat.msgs:[]).slice(-20).map(m=>({role:m.role,content:String(m.content||"").slice(0,10000)}))};
+    msgs:(Array.isArray(chat.msgs)?chat.msgs:[]).slice(-60).map(m=>({role:m.role,content:String(m.content||"").slice(0,3000)}))};
   return cloudApi("/chats/sync",{chat:safe});
 }
 function scheduleChatSync(chat){
@@ -351,6 +366,7 @@ async function syncCloudChats(){
   if(!session.token||syncing)return;
   syncing=true;
   try{
+    await flushPendingDeletes();
     const data=await cloudApi("/chats/list",{});
     const tomb=new Map((data.deleted||[]).map(x=>[String(x.id),Number(x.deleted)||0]));
     const currentId=cur?String(cur.id):null;
@@ -455,7 +471,7 @@ function list(){
   const find=$("find").value.toLowerCase();
   $("list").replaceChildren(...chats.filter(c=>c.title.toLowerCase().includes(find)).map(c=>{const r=el("div","row"+(c===cur?" on":""));
     r.append(button(c.title,()=>{if(ctl)return;cur=c;$("side").classList.remove("open");draw()},"t"),
-      button("✕",async()=>{if(ctl||!confirm("Delete this chat?"))return;const deletedId=String(c.id);clearTimeout(syncTimer);chats=chats.filter(x=>x!==c);if(cur===c)cur=null;save();draw();if(session.token)try{await cloudApi("/chats/delete",{id:deletedId})}catch(e){toast("Delete sync: "+e.message)}}));
+      button("✕",async()=>{if(ctl||!confirm("Delete this chat?"))return;const deletedId=String(c.id);clearTimeout(syncTimer);queueChatDelete(deletedId);chats=chats.filter(x=>x!==c);if(cur===c)cur=null;save();draw();if(session.token)try{await flushPendingDeletes()}catch(e){toast("Delete saved locally; cloud sync will retry: "+e.message)}}));
     return r}));
 }
 function draw(){
@@ -575,7 +591,7 @@ function look(){const r=document.documentElement,t=pref("vevin_theme");r.dataset
 [["theme","vevin_theme"],["size","vevin_size"]].forEach(([id,k])=>{$(id).value=pref(k);$(id).onchange=()=>{try{localStorage.setItem(k,$(id).value)}catch{}look()}});
 $("openset").onclick=$("name").onclick=()=>{$("account").textContent="Signed in as "+(session.email||"nobody");$("side").classList.remove("open");$("set").showModal()};
 $("done").onclick=()=>$("set").close();
-$("wipe").onclick=async()=>{if(ctl||!confirm("Delete all chats from this account and synced devices?"))return;clearTimeout(syncTimer);chats=[];cur=null;save();draw();$("set").close();if(session.token)try{await cloudApi("/chats/delete-all",{});toast("All account chats deleted")}catch(e){toast("Delete sync: "+e.message)}};
+$("wipe").onclick=async()=>{if(ctl||!confirm("Delete all chats from this account and synced devices?"))return;clearTimeout(syncTimer);queueDeleteAll();chats=[];cur=null;save();draw();$("set").close();if(session.token)try{await flushPendingDeletes();toast("All account chats deleted")}catch(e){toast("Delete saved locally; cloud sync will retry: "+e.message)}};
 $("bg").value=pref("vevin_bg")||"#172120";
 $("bg").oninput=e=>{try{localStorage.setItem("vevin_bg",e.target.value)}catch{}look()};
 $("photo").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
