@@ -6,12 +6,14 @@
 <p>Last updated: 26 December 2026</p>
 <h2>What we collect</h2>
 <p>Your email address. If you sign up with a password, we store a salted hash of it, not the password itself. We also store your sign-in session and how many messages you send each day. With Google sign-in, we use your Google account’s email address.</p>
-<h2>Your chats</h2>
-<p>Chat history is saved in your browser. Your messages are sent to Cloudflare Workers AI to create replies. Do not send passwords or other sensitive information.</p>
+<h2>Your chats and saved memories</h2>
+<p>When you are signed in, Vevin stores your chat history in your browser and syncs it to Cloudflare D1 so it can be restored on other devices using the same account. Chat messages are sent to Cloudflare Workers AI to generate replies. Chats are associated with your account email.</p>
+<p>Saved memories are optional. Vevin stores only the notes you deliberately add in the Memories panel. These notes may be included in future AI prompts when relevant. You can view and delete saved memories at any time from that panel.</p>
+<p>When you are not signed in, chat history remains on the current browser only. Deleting chats while signed in also removes the synced copies. Do not save passwords, authentication codes or other sensitive secrets as memories.</p>
 <p>If you turn on a plugin, your question or place name is also sent to Wikipedia or Open-Meteo.</p>
 <h2>How we use and share data</h2>
 <p>We use your data only to run Vevin AI and limit misuse. We do not sell it. Cloudflare hosts the service, GitHub hosts this website, Google provides sign-in, and jsDelivr delivers some of the page’s code.</p>
 <h2>Your choices</h2>
-<p>You can clear your chats by clearing this site’s data in your browser. To see, correct or delete your account data, write to the support email shown on the Google sign-in screen.</p>
+<p>You can delete individual chats, clear all synced chats, and view or delete saved memories from within Vevin. Clearing browser site data removes the local copy but does not delete cloud-synced chats or saved memories. You can delete those from the Vevin interface. To request deletion of your account itself, write to the support email shown on the Google sign-in screen.</p>
 <p><a href="./">Back to Vevin AI</a></p>
 </body></html>
