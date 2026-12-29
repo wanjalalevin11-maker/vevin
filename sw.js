@@ -1,5 +1,5 @@
-const CACHE_NAME = "vevin-v23";
-const ASSETS = ["./", "./index.html", "./privacy.html", "./manifest.json", "./logo.png"];
+const CACHE_NAME = "vevin-v24";
+const ASSETS = ["./", "./index.html", "./privacy.html", "./manifest.json", "./logo.png", "./code/", "./code/index.html", "./code/app.js", "./code/styles.css", "./code/favicon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)));
@@ -31,7 +31,7 @@ self.addEventListener("fetch", (event) => {
         return res;
       })
       .catch(() =>
-        caches.match(req).then((hit) => hit || (req.mode === "navigate" ? caches.match("./index.html") : Response.error()))
+        caches.match(req).then((hit) => hit || (req.mode === "navigate" ? caches.match(url.pathname.includes("/code/") ? "./code/index.html" : "./index.html") : Response.error()))
       )
   );
 });
