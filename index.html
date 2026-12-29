@@ -267,6 +267,63 @@ main>header strong{font-size:16px}
 #vevin-code-link{display:block;padding:9px 12px;color:#ececec!important;text-decoration:none;border-radius:9px;font-size:14px}
 #vevin-code-link:hover{background:#292929}
 
+
+/* Account menu inspired by the supplied reference */
+aside{position:relative}
+.me.account-area{
+  flex:none;margin-top:auto!important;padding:9px 0 0!important;
+  border-top:1px solid #343434!important;display:block!important;
+}
+.account-trigger{
+  display:flex!important;align-items:center!important;gap:11px!important;
+  width:100%!important;min-height:58px!important;padding:7px 6px!important;
+  border:0!important;border-radius:10px!important;text-align:left!important;
+  background:transparent!important;color:#ececec!important;cursor:pointer;
+}
+.account-trigger:hover{background:#292929!important}
+.account-avatar{
+  width:34px;height:34px;flex:none;border-radius:50%;
+  display:inline-flex;align-items:center;justify-content:center;
+  background:#b95a4d;color:#fff;font-size:13px;font-weight:650;
+}
+.account-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px;text-align:left}
+.account-copy strong{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.account-copy small{font-size:12px;color:#a2a2a2}
+.account-chevron{font-size:25px;color:#a6a6a6;line-height:1}
+#account-menu{
+  position:absolute;left:10px;right:10px;bottom:76px;z-index:50;
+  max-height:calc(100% - 90px);overflow-y:auto;
+  padding:8px 7px;background:#2b2b2b;color:#f0f0f0;
+  border:1px solid #414141;border-radius:12px;
+  box-shadow:0 14px 42px #0009;
+}
+#account-menu[hidden]{display:none}
+#account-menu .account-menu-user{
+  display:flex;align-items:center;gap:10px;padding:6px 5px 12px;
+}
+#account-menu .account-menu-user .account-avatar{width:32px;height:32px}
+#account-menu .account-menu-user button{
+  width:30px;min-height:30px;padding:0;border:0;border-radius:8px;
+  color:#bdbdbd;font-size:21px;
+}
+#account-menu .account-divider{height:1px;background:#484848;margin:4px 0 8px}
+#account-menu>button[role=menuitem]{
+  width:100%;display:flex;align-items:center;gap:11px;min-height:42px;
+  padding:8px 8px;border:0;border-radius:8px;text-align:left;
+  background:transparent;color:#ededed;font-size:14px;
+}
+#account-menu>button[role=menuitem]:hover{background:#3b3b3b}
+#account-menu .menu-icon{
+  width:22px;flex:none;text-align:center;font-size:20px;color:#e4e4e4;
+}
+#account-menu .menu-arrow{margin-left:auto;font-size:23px;color:#aaa}
+@media(max-height:560px){
+ #account-menu{max-height:calc(100% - 74px);bottom:68px}
+}
+@media(max-width:700px){
+ #account-menu{left:8px;right:8px;bottom:72px}
+}
+
 </style></head><body>
 <section id="landing" aria-label="Vevin AI landing page">
   <nav class="landing-nav" aria-label="Primary navigation">
@@ -325,7 +382,22 @@ main>header strong{font-size:16px}
 <button id="taskbtn">✓ &nbsp;Tasks</button>
 <h3>Recents</h3><div id="list"></div>
 <button id="openset">⚙ &nbsp;Settings</button>
-<div class="me"><button id="name"><span id="who">Signed out</span><small>Free</small></button><button id="up">Upgrade</button></div></aside>
+<div class="me account-area"><button id="name" class="account-trigger" type="button" aria-haspopup="true" aria-expanded="false"><span class="account-avatar" id="account-avatar">V</span><span class="account-copy"><strong id="who">Signed out</strong><small>Free</small></span><span class="account-chevron">›</span></button></div>
+<div id="account-menu" hidden role="menu" aria-label="Account menu">
+  <div class="account-menu-user">
+    <span class="account-avatar" id="menu-avatar">V</span>
+    <span class="account-copy"><strong id="menu-name">Signed out</strong><small id="menu-plan">Free plan</small></span>
+    <button id="close-account-menu" type="button" aria-label="Close account menu">×</button>
+  </div>
+  <div class="account-divider"></div>
+  <button id="upgrade-menu" type="button" role="menuitem"><span class="menu-icon">✧</span>Upgrade plan</button>
+  <button id="personalize-menu" type="button" role="menuitem"><span class="menu-icon">◷</span>Personalization</button>
+  <button id="profile-menu" type="button" role="menuitem"><span class="menu-icon">◎</span>Profile</button>
+  <button id="settings-menu" type="button" role="menuitem"><span class="menu-icon">⚙</span>Settings</button>
+  <div class="account-divider"></div>
+  <button id="help-menu" type="button" role="menuitem"><span class="menu-icon">ⓘ</span>Help <span class="menu-arrow">›</span></button>
+  <button id="logout-menu" type="button" role="menuitem"><span class="menu-icon">⇥</span>Log out</button>
+</div></aside>
 <div id="shade"></div>
 <dialog id="runner"><button type="button" id="stoprun">Close</button><iframe id="preview" sandbox="allow-scripts allow-modals" title="Code preview"></iframe></dialog>
 <dialog id="studio">
@@ -706,7 +778,12 @@ $("out").onclick=async()=>{
   try{await fetch(API+"/logout",{method:"POST",headers:{Authorization:"Bearer "+session.token}})}catch{}
   localStorage.removeItem(SESSION);location.reload();
 };
-$("who").textContent=session.email||"Signed out";
+const accountLabel=session.email||"Signed out";
+$("who").textContent=accountLabel;
+$("menu-name").textContent=accountLabel;
+$("menu-plan").textContent=session.token?"Free plan":"Guest";
+const initials=(session.email||"V").replace(/[^a-z0-9]/gi,"").slice(0,2).toUpperCase()||"V";
+$("account-avatar").textContent=initials;$("menu-avatar").textContent=initials;
 if(!session.token){
   $("auth").hidden=true;
   fetch(API+"/config").then(r=>r.json()).then(({googleClientId})=>{
@@ -734,7 +811,70 @@ function look(){const r=document.documentElement,t=pref("vevin_theme");r.dataset
     r.dataset.theme=.299*R+.587*G+.114*B>140?"light":"dark";r.style.setProperty("--bg",c)}else r.style.removeProperty("--bg");
   m.style.background=p?"linear-gradient(color-mix(in srgb,var(--bg) 70%,transparent),color-mix(in srgb,var(--bg) 70%,transparent)),url("+p+") center/cover":""}
 [["theme","vevin_theme"],["size","vevin_size"]].forEach(([id,k])=>{$(id).value=pref(k);$(id).onchange=()=>{try{localStorage.setItem(k,$(id).value)}catch{}look()}});
-$("openset").onclick=$("name").onclick=()=>{$("account").textContent="Signed in as "+(session.email||"nobody");$("side").classList.remove("open");$("set").showModal()};
+function closeAccountMenu(){
+  $("account-menu").hidden=true;
+  $("name").setAttribute("aria-expanded","false");
+}
+function toggleAccountMenu(){
+  const opening=$("account-menu").hidden;
+  $("account-menu").hidden=!opening;
+  $("name").setAttribute("aria-expanded",String(opening));
+}
+function openSettings(){
+  closeAccountMenu();
+  $("account").textContent="Signed in as "+(session.email||"nobody");
+  $("side").classList.remove("open");
+  $("set").showModal();
+}
+function personalize(){
+  const theme=el("select"),size=el("select");
+  [["Dark","dark"],["Light","light"]].forEach(([label,value])=>{const o=el("option","",label);o.value=value;theme.append(o)});
+  [["Small","14px"],["Normal",""],["Large","19px"]].forEach(([label,value])=>{const o=el("option","",label);o.value=value;size.append(o)});
+  theme.value=pref("vevin_theme")||"dark";size.value=pref("vevin_size");
+  theme.onchange=()=>{try{localStorage.setItem("vevin_theme",theme.value);localStorage.removeItem("vevin_bg");look()}catch{}};
+  size.onchange=()=>{try{localStorage.setItem("vevin_size",size.value);look()}catch{}};
+  const help=el("p","item","Personalize how Vevin looks on this device.");
+  const t=el("label","item","Appearance theme");t.append(theme);
+  const z=el("label","item","Text size");z.append(size);
+  panel("Personalization",[help,t,z,button("Done",()=>$("panel").close())]);
+}
+function showProfile(){
+  const email=el("p","item",session.email||"You are not signed in.");
+  const plan=el("p","item","Plan: Free");
+  const status=el("p","item",session.token?"Account status: Signed in":"Account status: Guest");
+  const nodes=[email,plan,status];
+  if(session.email)nodes.push(button("Copy email",()=>copy(session.email)));
+  if(!session.token)nodes.push(button("Sign in",()=>{$("panel").close();$("auth").hidden=false}));
+  panel("Profile",nodes);
+}
+function showHelp(){
+  const p=el("p","item","Need a hand with Vevin? Here are the main places to get started.");
+  const links=[];
+  [["Plugins","Open the plugin centre to enable research and utility tools.",()=>plugs()],
+   ["Code Studio","Build and preview a small web app.",()=>$("studiobtn").click()],
+   ["Vevin Code","Open the separate coding workspace.","code/"]].forEach(([name,desc,action])=>{
+    const row=el("div","item");row.append(el("strong","",name),el("br"),el("small","",desc));
+    if(typeof action==="string"){const a=el("a");a.href=action;a.textContent="Open";row.append(el("br"),a)}
+    else row.append(button("Open",()=>{$("panel").close();action()}));
+    links.push(row);
+  });
+  const privacy=el("a");privacy.href="privacy.html";privacy.textContent="Privacy policy";
+  const row=el("p","item");row.append(privacy);
+  panel("Help",[p,...links,row]);
+}
+$("name").onclick=toggleAccountMenu;
+$("close-account-menu").onclick=closeAccountMenu;
+$("upgrade-menu").onclick=()=>{closeAccountMenu();alert("Paid plans aren’t available yet.")};
+$("personalize-menu").onclick=()=>{closeAccountMenu();personalize()};
+$("profile-menu").onclick=()=>{closeAccountMenu();showProfile()};
+$("settings-menu").onclick=openSettings;
+$("help-menu").onclick=()=>{closeAccountMenu();showHelp()};
+$("logout-menu").onclick=()=>{closeAccountMenu();$("out").click()};
+$("openset").onclick=openSettings;
+document.addEventListener("click",e=>{
+  if(!$("account-menu").hidden&&!$("account-menu").contains(e.target)&&!$("name").contains(e.target))closeAccountMenu();
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeAccountMenu()});
 $("done").onclick=()=>$("set").close();
 $("wipe").onclick=async()=>{if(ctl||!confirm("Delete all chats from this account and synced devices?"))return;clearTimeout(syncTimer);queueDeleteAll();chats=[];cur=null;save();draw();$("set").close();if(session.token)try{await flushPendingDeletes();toast("All account chats deleted")}catch(e){toast("Delete saved locally; cloud sync will retry: "+e.message)}};
 $("bg").value=pref("vevin_bg")||"#172120";
