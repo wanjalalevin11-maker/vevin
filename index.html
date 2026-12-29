@@ -263,6 +263,10 @@ main>header strong{font-size:16px}
  #form{width:calc(100% - 16px);border-radius:22px}
 }
 
+
+#vevin-code-link{display:block;padding:9px 12px;color:#ececec!important;text-decoration:none;border-radius:9px;font-size:14px}
+#vevin-code-link:hover{background:#292929}
+
 </style></head><body>
 <section id="landing" aria-label="Vevin AI landing page">
   <nav class="landing-nav" aria-label="Primary navigation">
@@ -315,7 +319,8 @@ main>header strong{font-size:16px}
 <button id="plugbtn">⚡ &nbsp;Plugins</button>
 <h3>Workspace</h3>
 <button id="studiobtn">▣ &nbsp;Code Studio</button>
-<button id="codebtn">&lt;/&gt; &nbsp;Vevin Code</button>
+<button id="codebtn">&lt;/&gt; &nbsp;Code Assistant</button>
+<a id="vevin-code-link" href="code/">&lt;/&gt; &nbsp;Vevin Code</a>
 <button id="libbtn">☆ &nbsp;Library</button>
 <button id="taskbtn">✓ &nbsp;Tasks</button>
 <h3>Recents</h3><div id="list"></div>
@@ -600,7 +605,7 @@ async function plugins(q){
   return out;
 }
 const ASK=/```ask\s*([\s\S]*?)```/;
-const visible=t=>t.replace(/\x60\x60\x60ask[\s\S]*$/,"").replace(/(?:\\s*svg){4,}\\s*$/i,"").trim();
+const visible=t=>t.replace(/\x60\x60\x60ask[\s\S]*$/,"").replace(/(?:\s*svg){4,}\s*$/i,"").trim();
 function question(text){
   try{const q=JSON.parse(text.match(ASK)[1]);if(typeof q.question==="string"&&Array.isArray(q.options))return q}catch{}
 }
