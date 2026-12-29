@@ -794,7 +794,7 @@ if(!session.token){
     document.head.append(g);
   }).catch(()=>{});
 }
-$("up").onclick=()=>alert("Paid plans aren’t available yet.");
+
 function fill(t){const i=$("input");i.value=t;i.dispatchEvent(new Event("input"));i.focus()}
 $("attach").onclick=()=>$("file").click();
 $("file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
