@@ -328,6 +328,27 @@ aside{position:relative}
 .recent-empty{padding:10px 12px;color:#898989;font-size:13px;line-height:1.45}
 #list .row{min-height:38px;align-items:center}
 #list .row .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Keep the account control permanently visible at the bottom of the sidebar */
+#side{
+  height:100vh;height:100dvh;min-height:0;
+  display:flex;flex-direction:column;overflow:hidden;
+}
+#side #list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#side .me.account-area{
+  position:sticky;bottom:0;z-index:20;flex:0 0 auto;
+  margin-top:auto!important;padding:10px 0 max(8px,env(safe-area-inset-bottom))!important;
+  background:#030303!important;border-top:1px solid #343434!important;
+  display:block!important;
+}
+#side #account-menu{z-index:60;bottom:76px;max-height:calc(100dvh - 100px)}
+#side .account-trigger{min-height:58px!important;visibility:visible!important;opacity:1!important}
+@media(max-width:700px){
+  #side{height:100dvh;overflow:hidden}
+  #side .me.account-area{position:sticky;bottom:0}
+  #side #account-menu{max-height:calc(100dvh - 92px)}
+}
+
 </style></head><body>
 <section id="landing" aria-label="Vevin AI landing page">
   <nav class="landing-nav" aria-label="Primary navigation">
@@ -385,7 +406,6 @@ aside{position:relative}
 <button id="libbtn">☆ &nbsp;Library</button>
 <button id="taskbtn">✓ &nbsp;Tasks</button>
 <h3>Recents</h3><div id="list"></div>
-<button id="openset">⚙ &nbsp;Settings</button>
 <div class="me account-area"><button id="name" class="account-trigger" type="button" aria-haspopup="true" aria-expanded="false"><span class="account-avatar" id="account-avatar">V</span><span class="account-copy"><strong id="who">Signed out</strong><small>Free</small></span><span class="account-chevron">›</span></button></div>
 <div id="account-menu" hidden role="menu" aria-label="Account menu">
   <div class="account-menu-user">
