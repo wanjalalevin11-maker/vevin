@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101815">
+  <meta name="description" content="A focused AI coding companion for understanding code, fixing bugs, and building your next idea.">
+  <title>Vevin Code — Your AI coding companion</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="./" aria-label="Vevin Code home"><span class="brand-mark">&lt;/&gt;</span><span>vevin<span class="brand-light">code</span></span></a>
+    <button class="new-chat" id="new-chat"><span aria-hidden="true">＋</span> New conversation</button>
+    <a class="side-link" href="../" style="text-decoration:none"><span>←</span> Back to Vevin chat</a>
+    <p class="side-label">YOUR WORKSPACE</p>
+    <button class="side-link active" id="nav-chat"><span>⌘</span> Code assistant</button>
+    <button class="side-link" id="nav-preview"><span>▣</span> Preview code</button>
+    <p class="side-label recent-label">RECENT</p>
+    <div id="history" class="history"></div>
+    <div class="side-bottom">
+      <p class="privacy-note"><span>◈</span> Your code stays in this browser until you send it.</p>
+      <button class="account-button" id="account-button"><span class="avatar" id="avatar">V</span><span class="account-label"><strong id="account-name">Sign in</strong><small id="account-plan">Connect your account</small></span><span class="account-menu">···</span></button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <button class="mobile-menu" id="mobile-menu" aria-label="Toggle navigation">☰</button>
+      <div class="breadcrumbs"><span>Workspace</span><span class="crumb-slash">/</span><strong>Code assistant</strong></div>
+      <div class="top-actions">
+        <span class="service-status"><i></i> AI ready</span>
+        <button class="top-signin" id="top-signin">Sign in</button>
+      </div>
+    </header>
+    <section class="work-area" id="work-area">
+      <div class="welcome" id="welcome">
+        <div class="welcome-pill"><span>✳</span> YOUR CODING COMPANION</div>
+        <h1>Make progress<br>on <span>your code.</span></h1>
+        <p class="welcome-copy">Get unstuck, understand a codebase, or turn an idea into a working first draft. Tell Vevin what you're building.</p>
+        <div class="starter-grid">
+          <button class="starter-card" data-prompt="Explain this code to me step by step:"><span class="starter-icon purple">⌘</span><span><strong>Understand code</strong><small>Get a clear, step-by-step explanation</small></span><span class="starter-arrow">↗</span></button>
+          <button class="starter-card" data-prompt="Help me debug this issue. Here's what happens and what I expected:"><span class="starter-icon orange">⌁</span><span><strong>Fix a bug</strong><small>Find the cause and suggest a fix</small></span><span class="starter-arrow">↗</span></button>
+          <button class="starter-card" data-prompt="Review this code for bugs, edge cases, and improvements:"><span class="starter-icon green">⌕</span><span><strong>Review code</strong><small>Spot issues and improve quality</small></span><span class="starter-arrow">↗</span></button>
+          <button class="starter-card" data-prompt="Build a small web app that:"><span class="starter-icon blue">✳</span><span><strong>Build something</strong><small>Go from an idea to a first draft</small></span><span class="starter-arrow">↗</span></button>
+        </div>
+      </div>
+      <div class="messages" id="messages" aria-live="polite"></div>
+    </section>
+    <div class="composer-wrap">
+      <div class="file-chip" id="file-chip" hidden><span>▤</span><span id="file-name"></span><button id="remove-file" aria-label="Remove attached file">×</button></div>
+      <form id="composer" class="composer">
+        <input type="file" id="file-input" hidden accept=".txt,.md,.json,.js,.jsx,.ts,.tsx,.py,.html,.css,.scss,.java,.go,.rs,.php,.sql,.sh,.yaml,.yml,.xml,.svg">
+        <button class="attach-button" id="attach-button" type="button" aria-label="Attach a code file">＋</button>
+        <textarea id="prompt" rows="1" placeholder="Ask about your code or describe what to build…" aria-label="Message Vevin Code"></textarea>
+        <div class="composer-footer"><span><kbd>↵</kbd> to send <span class="footer-sep">·</span> <kbd>⇧ ↵</kbd> new line</span><button id="send-button" type="submit"><span>Send</span><span class="send-arrow">↑</span></button></div>
+      </form>
+      <p class="disclaimer">Vevin can make mistakes. Review generated code before using it.</p>
+    </div>
+  </main>
+
+  <dialog class="auth-dialog" id="auth-dialog">
+    <button class="dialog-close" id="auth-close" aria-label="Close sign-in dialog">×</button>
+    <div class="auth-mark">&lt;/&gt;</div>
+    <p class="auth-eyebrow">WELCOME TO VEVIN CODE</p>
+    <h2 id="auth-title">Sign in to keep coding</h2>
+    <p class="auth-copy">Use your Vevin account to connect to the AI coding assistant.</p>
+    <form id="auth-form">
+      <label for="email">Email address</label>
+      <input id="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" minlength="8" placeholder="At least 8 characters" required>
+      <p class="auth-error" id="auth-error" role="alert"></p>
+      <button class="auth-submit" id="auth-submit" type="submit">Sign in</button>
+    </form>
+    <button class="auth-toggle" id="auth-toggle" type="button">New to Vevin? <strong>Create an account</strong></button>
+    <p class="auth-privacy">By continuing, you agree not to share sensitive information in your prompts.</p>
+  </dialog>
+
+  <dialog class="preview-dialog" id="preview-dialog">
+    <div class="preview-header"><div><span class="preview-mark">&lt;/&gt;</span><strong>Code preview</strong></div><button id="preview-close" aria-label="Close preview">×</button></div>
+    <iframe id="preview-frame" title="Generated code preview" sandbox="allow-scripts allow-modals"></iframe>
+  </dialog>
+  <script src="app.js"></script>
+</body>
+</html>
