@@ -223,15 +223,15 @@ main.empty h1 img{border-radius:17px;box-shadow:0 8px 24px #00000015}
 
 /* Vevin workspace refresh: familiar ChatGPT-style sidebar and conversation canvas */
 :root[data-theme=dark]{
- --bg:#212121;--side:#171717;--fg:#ececec;--mute:#a1a1a1;
- --line:#343434;--me:#303030;--accent:#19c37d;color-scheme:dark;
+ --bg:#080808;--side:#030303;--fg:#f5f5f5;--mute:#a1a1a1;
+ --line:#292929;--me:#1c1c1c;--accent:#19c37d;color-scheme:dark;
 }
 :root[data-theme=light]{
  --bg:#ffffff;--side:#f7f7f8;--fg:#202123;--mute:#6e6e80;
  --line:#e5e5e5;--me:#f4f4f4;--accent:#10a37f;color-scheme:light;
 }
-body{background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
-aside{width:272px;background:#171717!important;color:#ececec;--line:#343434;--me:#292929;padding:16px 12px;gap:4px}
+html,body{background:#080808;color:var(--fg);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+aside{width:272px;background:#030303!important;color:#ececec;--line:#343434;--me:#292929;padding:16px 12px;gap:4px}
 aside::before{content:"Vevin AI";font-weight:750;letter-spacing:-.03em;font-size:19px;padding:8px 12px 18px;color:#f4f4f4}
 aside>button,aside input{min-height:40px;text-align:left;border:0!important;border-radius:9px!important;padding:9px 12px!important;color:#ececec!important;background:transparent!important}
 aside>button:hover,aside input:focus{background:#292929!important}
@@ -241,7 +241,7 @@ aside h3{font-size:12px;letter-spacing:.06em;color:#9b9b9b;margin:18px 10px 5px;
 #list{flex:1;overflow-y:auto}
 #list .row{border-radius:9px}
 #list .row.on{background:#292929}
-main{background:var(--bg);color:var(--fg)}
+main{background:var(--bg)!important;color:var(--fg)}
 main>header{height:58px;padding:8px 18px;border-bottom:1px solid var(--line);background:var(--bg)}
 main>header strong{font-size:16px}
 #chat{padding:26px 20px 16px}
@@ -324,6 +324,10 @@ aside{position:relative}
  #account-menu{left:8px;right:8px;bottom:72px}
 }
 
+
+.recent-empty{padding:10px 12px;color:#898989;font-size:13px;line-height:1.45}
+#list .row{min-height:38px;align-items:center}
+#list .row .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style></head><body>
 <section id="landing" aria-label="Vevin AI landing page">
   <nav class="landing-nav" aria-label="Primary navigation">
@@ -515,8 +519,14 @@ async function syncCloudChats(){
   finally{syncing=false}
 }
 const save=()=>{
-  if(cur)cur.updated=Date.now();
+  if(cur){
+    if(!Array.isArray(chats))chats=[];
+    if(!chats.some(c=>String(c?.id)===String(cur.id)))chats.unshift(cur);
+    cur.title=chatTitle(cur);
+    cur.updated=Date.now();
+  }
   try{localStorage.setItem(KEY,JSON.stringify(chats))}catch{toast("Couldn’t save chats on this device")}
+  list();
   if(cur)scheduleChatSync(cur);
 };
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e};
@@ -684,12 +694,24 @@ function question(text){
 function send(content){
   if(ctl||!cur)return;cur.msgs.push({role:"user",content});save();answer();
 }
+function chatTitle(c){
+  const existing=typeof c?.title==="string"?c.title.trim():"";
+  if(existing)return existing.slice(0,60);
+  const first=Array.isArray(c?.msgs)?c.msgs.find(m=>m&&m.role==="user"&&typeof m.content==="string")?.content:"";
+  return String(first||"New chat").replace(/\s+/g," ").trim().slice(0,60)||"New chat";
+}
 function list(){
-  const find=$("find").value.toLowerCase();
-  $("list").replaceChildren(...chats.filter(c=>c.title.toLowerCase().includes(find)).map(c=>{const r=el("div","row"+(c===cur?" on":""));
+  const find=($("find").value||"").trim().toLowerCase();
+  const ordered=[...(Array.isArray(chats)?chats:[])].filter(c=>c&&typeof c==="object")
+    .sort((a,b)=>(Number(b.updated)||0)-(Number(a.updated)||0));
+  const visible=ordered.filter(c=>chatTitle(c).toLowerCase().includes(find));
+  $("list").replaceChildren(...(visible.length?visible.map(c=>{
+    c.title=chatTitle(c);
+    const r=el("div","row"+(cur===c||String(c.id)===String(cur?.id)?" on":""));
     r.append(button(c.title,()=>{if(ctl)return;cur=c;$("side").classList.remove("open");draw()},"t"),
-      button("✕",async()=>{if(ctl||!confirm("Delete this chat?"))return;const deletedId=String(c.id);clearTimeout(syncTimer);queueChatDelete(deletedId);chats=chats.filter(x=>x!==c);if(cur===c)cur=null;save();draw();if(session.token)try{await flushPendingDeletes()}catch(e){toast("Delete saved locally; cloud sync will retry: "+e.message)}}));
-    return r}));
+      button("✕",async()=>{if(ctl||!confirm("Delete this chat?"))return;const deletedId=String(c.id);clearTimeout(syncTimer);queueChatDelete(deletedId);chats=chats.filter(x=>String(x.id)!==deletedId);if(cur===c||String(cur?.id)===deletedId)cur=null;save();draw();if(session.token)try{await flushPendingDeletes()}catch(e){toast("Delete saved locally; cloud sync will retry: "+e.message)}}));
+    return r;
+  }):[el("div","recent-empty",find?"No matching chats":"Your conversations will appear here.")]));
 }
 function draw(){
   list();document.querySelector("main").classList.toggle("empty",!cur||!cur.msgs.length);$("agent").value=cur?cur.agent||"":$("agent").value;const col=$("col");col.replaceChildren();
