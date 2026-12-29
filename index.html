@@ -270,6 +270,7 @@ main.empty h1 img{border-radius:17px;box-shadow:0 8px 24px #00000015}
 <aside id="side"><button id="new">✎ &nbsp;New chat</button><input id="find" placeholder="⌕  Search chats" aria-label="Search chats">
 <button id="studiobtn">▣ &nbsp;Code Studio</button>
 <button id="libbtn">☆ &nbsp;Library</button>
+<button id="memorybtn">✦ &nbsp;Memories</button>
 <button id="taskbtn">✓ &nbsp;Tasks</button>
 <button id="plugbtn">⚡ &nbsp;Plugins</button>
 <button id="codebtn">&lt;/&gt; &nbsp;Code</button>
@@ -313,7 +314,59 @@ let chats=[],cur,ctl;
 try{chats=JSON.parse(localStorage.getItem(KEY))||[];
   if(!chats.length&&!session.email){const old=JSON.parse(localStorage.getItem("vevin_offline_v1"))||[];
     if(old.length)chats=[{id:1,title:"Earlier chat",msgs:old.map(m=>({role:m.who,content:m.text}))}];}}catch{}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(chats))}catch{}};
+let syncTimer=null,syncing=false;
+async function cloudApi(path,body={}){
+  const res=await fetch(API+path,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.token},body:JSON.stringify(body)});
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(data.error||"Cloud sync failed ("+res.status+")");
+  return data;
+}
+async function syncChatToCloud(chat){
+  if(!session.token||!chat)return;
+  const safe={id:String(chat.id),title:chat.title||"New chat",agent:chat.agent||"",updated:Number(chat.updated)||Date.now(),
+    msgs:(Array.isArray(chat.msgs)?chat.msgs:[]).slice(-20).map(m=>({role:m.role,content:String(m.content||"").slice(0,10000)}))};
+  return cloudApi("/chats/sync",{chat:safe});
+}
+function scheduleChatSync(chat){
+  if(!session.token||!chat)return;
+  clearTimeout(syncTimer);
+  syncTimer=setTimeout(()=>syncChatToCloud(chat).catch(e=>toast("Cloud sync: "+e.message)),900);
+}
+async function syncCloudChats(){
+  if(!session.token||syncing)return;
+  syncing=true;
+  try{
+    const data=await cloudApi("/chats/list",{});
+    const tomb=new Map((data.deleted||[]).map(x=>[String(x.id),Number(x.deleted)||0]));
+    const currentId=cur?String(cur.id):null;
+    const merged=new Map();
+    for(const remote of (data.chats||[])){
+      const id=String(remote.id),updated=Number(remote.updated)||0;
+      if((tomb.get(id)||0)>=updated)continue;
+      merged.set(id,{id,title:remote.title||"New chat",agent:remote.agent||"",updated,msgs:Array.isArray(remote.messages)?remote.messages:[]});
+    }
+    const upload=[];
+    for(const raw of chats){
+      const local={...raw,id:String(raw.id),msgs:Array.isArray(raw.msgs)?raw.msgs:[],updated:Number(raw.updated)||0};
+      if((tomb.get(local.id)||0)>=local.updated)continue;
+      if(!local.updated)local.updated=Date.now();
+      const remote=merged.get(local.id);
+      if(!remote||local.updated>remote.updated){merged.set(local.id,local);upload.push(local)}
+    }
+    chats=[...merged.values()].sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,100);
+    cur=chats.find(c=>String(c.id)===currentId)||chats[0]||null;
+    try{localStorage.setItem(KEY,JSON.stringify(chats))}catch{}
+    draw();
+    for(const chat of upload)await syncChatToCloud(chat);
+    toast("Chats synced to your account");
+  }catch(e){toast("Chat sync: "+e.message)}
+  finally{syncing=false}
+}
+const save=()=>{
+  if(cur)cur.updated=Date.now();
+  try{localStorage.setItem(KEY,JSON.stringify(chats))}catch{toast("Couldn’t save chats on this device")}
+  if(cur)scheduleChatSync(cur);
+};
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e};
 const button=(text,fn,cls)=>{const b=el("button",cls,text);b.type="button";b.onclick=fn;return b};
 function format(node,text){
@@ -387,7 +440,7 @@ function list(){
   const find=$("find").value.toLowerCase();
   $("list").replaceChildren(...chats.filter(c=>c.title.toLowerCase().includes(find)).map(c=>{const r=el("div","row"+(c===cur?" on":""));
     r.append(button(c.title,()=>{if(ctl)return;cur=c;$("side").classList.remove("open");draw()},"t"),
-      button("✕",()=>{if(ctl||!confirm("Delete this chat?"))return;chats=chats.filter(x=>x!==c);if(cur===c)cur=null;save();draw()}));
+      button("✕",async()=>{if(ctl||!confirm("Delete this chat?"))return;const deletedId=String(c.id);clearTimeout(syncTimer);chats=chats.filter(x=>x!==c);if(cur===c)cur=null;save();draw();if(session.token)try{await cloudApi("/chats/delete",{id:deletedId})}catch(e){toast("Delete sync: "+e.message)}}));
     return r}));
 }
 function draw(){
@@ -507,7 +560,7 @@ function look(){const r=document.documentElement,t=pref("vevin_theme");r.dataset
 [["theme","vevin_theme"],["size","vevin_size"]].forEach(([id,k])=>{$(id).value=pref(k);$(id).onchange=()=>{try{localStorage.setItem(k,$(id).value)}catch{}look()}});
 $("openset").onclick=$("name").onclick=()=>{$("account").textContent="Signed in as "+(session.email||"nobody");$("side").classList.remove("open");$("set").showModal()};
 $("done").onclick=()=>$("set").close();
-$("wipe").onclick=()=>{if(ctl||!confirm("Delete all chats on this device?"))return;chats=[];cur=null;save();draw();$("set").close()};
+$("wipe").onclick=async()=>{if(ctl||!confirm("Delete all chats from this account and synced devices?"))return;clearTimeout(syncTimer);chats=[];cur=null;save();draw();$("set").close();if(session.token)try{await cloudApi("/chats/delete-all",{});toast("All account chats deleted")}catch(e){toast("Delete sync: "+e.message)}};
 $("bg").value=pref("vevin_bg")||"#172120";
 $("bg").oninput=e=>{try{localStorage.setItem("vevin_bg",e.target.value)}catch{}look()};
 $("photo").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
@@ -557,6 +610,32 @@ $("sgo").onclick=async()=>{
   building=false;$("sgo").disabled=false;
 };
 function panel(title,nodes){$("side").classList.remove("open");$("ptitle").textContent=title;$("pbody").replaceChildren(...nodes);if(!$("panel").open)$("panel").showModal()}
+
+async function memories(){
+  if(!session.token){toast("Sign in to use saved memories");$("auth").hidden=false;return}
+  let saved=[];
+  try{saved=(await cloudApi("/memories/list",{})).memories||[]}
+  catch(e){toast("Memories: "+e.message);return}
+  const note=el("p","item","Save only information you want Vevin to remember. Saved memories may be used in future answers when relevant. You can delete them anytime.");
+  const entry=el("textarea");entry.rows=2;entry.maxLength=500;entry.placeholder="Add a memory, e.g. I prefer explanations with simple examples.";entry.style.cssText="width:100%;min-height:74px;margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);font:inherit";
+  const add=button("Save memory",async()=>{
+    const content=entry.value.trim();if(!content){toast("Write a memory first");return}
+    add.disabled=true;
+    try{await cloudApi("/memories/save",{content});toast("Memory saved to your account");memories()}
+    catch(e){toast("Couldn’t save memory: "+e.message);add.disabled=false}
+  });
+  const list=saved.length?saved.map(m=>{
+    const card=el("div","item",m.content);
+    card.append(el("br"),button("Delete",async()=>{
+      if(!confirm("Delete this saved memory?"))return;
+      try{await cloudApi("/memories/delete",{id:m.id});memories();toast("Memory deleted")}
+      catch(e){toast("Couldn’t delete memory: "+e.message)}
+    }));
+    return card;
+  }):[el("p","item","No saved memories yet.")];
+  panel("Saved memories",[note,entry,add,...list,el("small","","Up to 50 memories per account. Each memory is limited to 500 characters.")]);
+}
+
 function library(){const l=load("vevin_lib");panel("Library",l.length?l.map((t,i)=>{const d=el("div","item",t.length>300?t.slice(0,300)+"…":t);d.append(el("br"),button("Copy",()=>copy(t)),button("Delete",()=>{l.splice(i,1);store("vevin_lib",l);library()}));return d}):[el("p","","Tap the bookmark under a reply to save it here.")])}
 function tasks(){const l=load("vevin_tasks"),input=el("input");input.placeholder="New task";input.setAttribute("aria-label","New task");
   const add=()=>{if(input.value.trim()){l.push({t:input.value.trim()});store("vevin_tasks",l);tasks()}};input.onkeydown=e=>{if(e.key==="Enter")add()};
@@ -565,7 +644,7 @@ function tasks(){const l=load("vevin_tasks"),input=el("input");input.placeholder
 function plugs(){panel("Plugins",[["wiki","Wikipedia","Looks up your question for facts. Your question is sent to Wikipedia."],["weather","Weather","Ask “weather in Nairobi”. The place name is sent to Open-Meteo."]].map(([id,name,info])=>{
   const d=el("label","item"),c=el("input");c.type="checkbox";c.checked=load("vevin_plugins").includes(id);c.onchange=()=>{const o=load("vevin_plugins").filter(x=>x!==id);if(c.checked)o.push(id);store("vevin_plugins",o)};
   d.append(c," ",el("strong","",name),el("br"),info);d.style.display="block";return d}))}
-$("libbtn").onclick=library;$("taskbtn").onclick=tasks;$("plugbtn").onclick=plugs;$("pclose").onclick=()=>$("panel").close();
+$("libbtn").onclick=library;$("memorybtn").onclick=memories;$("taskbtn").onclick=tasks;$("plugbtn").onclick=plugs;$("pclose").onclick=()=>$("panel").close();
 document.body.classList.add("landing-active");
 document.querySelectorAll(".landing-open").forEach(button=>{
   button.addEventListener("click",()=>{
@@ -574,5 +653,5 @@ document.querySelectorAll(".landing-open").forEach(button=>{
     if(!session.token) $("auth").hidden=false;
   });
 });
-cur=chats[0];draw();
+cur=chats[0];draw();if(session.token)syncCloudChats();
 </script></body></html>
