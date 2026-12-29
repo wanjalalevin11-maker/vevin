@@ -684,5 +684,5 @@ document.querySelectorAll(".landing-open").forEach(button=>{
     if(!session.token) $("auth").hidden=false;
   });
 });
-cur=chats[0];draw();if(session.token)syncCloudChats();
+cur=chats[0];draw();if(session.token)syncCloudChats();window.addEventListener("online",()=>{if(session.token)syncCloudChats()});
 </script></body></html>
