@@ -449,7 +449,7 @@ if(session.email){
 
 try{const old=localStorage.getItem("vevin_chats");if(session.email&&old&&!localStorage.getItem(KEY)){localStorage.setItem(KEY,old);localStorage.removeItem("vevin_chats")}}catch{}
 const $=id=>document.getElementById(id);
-if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js?v=28",{updateViaCache:"none"}).then(reg=>reg.update()).catch(()=>{});
 let chats=[],cur,ctl;
 try{chats=JSON.parse(localStorage.getItem(KEY))||[];
   if(!chats.length&&!session.email){const old=JSON.parse(localStorage.getItem("vevin_offline_v1"))||[];
