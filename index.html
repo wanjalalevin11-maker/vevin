@@ -220,6 +220,49 @@ main.empty h1 img{border-radius:17px;box-shadow:0 8px 24px #00000015}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
+
+/* Vevin workspace refresh: familiar ChatGPT-style sidebar and conversation canvas */
+:root[data-theme=dark]{
+ --bg:#212121;--side:#171717;--fg:#ececec;--mute:#a1a1a1;
+ --line:#343434;--me:#303030;--accent:#19c37d;color-scheme:dark;
+}
+:root[data-theme=light]{
+ --bg:#ffffff;--side:#f7f7f8;--fg:#202123;--mute:#6e6e80;
+ --line:#e5e5e5;--me:#f4f4f4;--accent:#10a37f;color-scheme:light;
+}
+body{background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+aside{width:272px;background:#171717!important;color:#ececec;--line:#343434;--me:#292929;padding:16px 12px;gap:4px}
+aside::before{content:"Vevin AI";font-weight:750;letter-spacing:-.03em;font-size:19px;padding:8px 12px 18px;color:#f4f4f4}
+aside>button,aside input{min-height:40px;text-align:left;border:0!important;border-radius:9px!important;padding:9px 12px!important;color:#ececec!important;background:transparent!important}
+aside>button:hover,aside input:focus{background:#292929!important}
+aside #new{border:1px solid #414141!important;background:transparent!important;color:#f5f5f5!important;font-weight:600}
+aside #plugbtn{background:#202c29!important;border:1px solid #36534a!important;color:#b8f4dc!important}
+aside h3{font-size:12px;letter-spacing:.06em;color:#9b9b9b;margin:18px 10px 5px;text-transform:none}
+#list{flex:1;overflow-y:auto}
+#list .row{border-radius:9px}
+#list .row.on{background:#292929}
+main{background:var(--bg);color:var(--fg)}
+main>header{height:58px;padding:8px 18px;border-bottom:1px solid var(--line);background:var(--bg)}
+main>header strong{font-size:16px}
+#chat{padding:26px 20px 16px}
+.col{max-width:800px}
+.user{background:var(--me);border:0;border-radius:18px;padding:10px 16px}
+.assistant{line-height:1.72}
+#form{width:min(820px,calc(100% - 28px));background:var(--side);border:1px solid var(--line);border-radius:26px;padding:8px 10px;box-shadow:0 8px 28px #00000012}
+#form textarea{background:transparent;color:var(--fg)}
+#form #go{background:var(--accent);color:#fff;font-weight:650;border-radius:22px}
+#form #agent{background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:5px 8px}
+#pbody .item{display:block;line-height:1.5}
+#pbody h3{margin:16px 0 5px;color:var(--mute);font-size:13px}
+#pbody input[type=checkbox]{accent-color:var(--accent);margin-right:8px}
+#pbody small{color:var(--mute)}
+@media(max-width:700px){
+ aside{width:min(290px,86vw)}
+ main>header{height:54px;padding:8px 12px}
+ #chat{padding:16px 12px}
+ #form{width:calc(100% - 16px);border-radius:22px}
+}
+
 </style></head><body>
 <section id="landing" aria-label="Vevin AI landing page">
   <nav class="landing-nav" aria-label="Primary navigation">
@@ -268,15 +311,16 @@ main.empty h1 img{border-radius:17px;box-shadow:0 8px 24px #00000015}
 <p id="err" role="alert"></p><button>Sign in</button><button type="button" id="signup">Create account</button>
 <small>Your email is stored for sign-in. There is no password reset yet.</small></form></div>
 <aside id="side"><button id="new">✎ &nbsp;New chat</button><input id="find" placeholder="⌕  Search chats" aria-label="Search chats">
-<button id="studiobtn">▣ &nbsp;Code Studio</button>
-<button id="libbtn">☆ &nbsp;Library</button>
-<button id="memorybtn">✦ &nbsp;Memories</button>
-<button id="taskbtn">✓ &nbsp;Tasks</button>
+<h3>Explore</h3>
 <button id="plugbtn">⚡ &nbsp;Plugins</button>
-<button id="codebtn">&lt;/&gt; &nbsp;Code</button>
+<h3>Workspace</h3>
+<button id="studiobtn">▣ &nbsp;Code Studio</button>
+<button id="codebtn">&lt;/&gt; &nbsp;Vevin Code</button>
+<button id="libbtn">☆ &nbsp;Library</button>
+<button id="taskbtn">✓ &nbsp;Tasks</button>
 <h3>Recents</h3><div id="list"></div>
 <button id="openset">⚙ &nbsp;Settings</button>
-<a href="code/" style="display:block;padding:10px;color:inherit;text-decoration:none">&lt;/&gt; &nbsp;Vevin Code</a><div class="me"><button id="name"><span id="who">Signed out</span><small>Free</small></button><button id="up">Upgrade</button></div></aside>
+<div class="me"><button id="name"><span id="who">Signed out</span><small>Free</small></button><button id="up">Upgrade</button></div></aside>
 <div id="shade"></div>
 <dialog id="runner"><button type="button" id="stoprun">Close</button><iframe id="preview" sandbox="allow-scripts allow-modals" title="Code preview"></iframe></dialog>
 <dialog id="studio">
@@ -430,37 +474,133 @@ function speak(t){const y=speechSynthesis;if(y.speaking){y.cancel();toast("Stopp
 const owner=()=>":"+(session.email||"");
 function load(k){try{return JSON.parse(localStorage.getItem(k+owner()))||[]}catch{return []}}
 function store(k,v){try{localStorage.setItem(k+owner(),JSON.stringify(v))}catch{toast("Couldn’t save on this device")}}
+function calculateSafely(expression){
+  const tokens=expression.match(/\s*(?:(?:\d+(?:\.\d*)?|\.\d+)|pi|e|[()+\-*/%^])\s*/gi)||[];
+  if(tokens.join("").replace(/\s/g,"")!==expression.replace(/\s/g,""))throw new Error("Unsupported calculator expression");
+  const t=tokens.map(x=>x.trim()),state={i:0};
+  function atom(){
+    const v=t[state.i++];
+    if(v===undefined)throw new Error("Incomplete expression");
+    if(v==="+")return unary();
+    if(v==="-")return -unary();
+    if(v==="("){const x=expr();if(t[state.i++]!==")")throw new Error("Missing closing bracket");return x}
+    if(/^pi$/i.test(v))return Math.PI;
+    if(/^e$/i.test(v))return Math.E;
+    const n=Number(v);if(!Number.isFinite(n))throw new Error("Invalid number");return n;
+  }
+  function power(){let x=atom();if(t[state.i]==="^"){state.i++;x=Math.pow(x,unary())}return x}
+  function unary(){return power()}
+  function term(){let x=unary();while(["*","/","%"].includes(t[state.i])){const op=t[state.i++],y=unary();if((op==="/"||op==="%")&&y===0)throw new Error("Cannot divide by zero");x=op==="*"?x*y:op==="/"?x/y:x%y}return x}
+  function expr(){let x=term();while(["+","-"].includes(t[state.i])){const op=t[state.i++],y=term();x=op==="+"?x+y:x-y}return x}
+  const result=expr();if(state.i!==t.length||!Number.isFinite(result))throw new Error("Invalid calculation");return result;
+}
 async function plugins(q){
   const on=load("vevin_plugins");let out="";
   const get=async u=>{
-    const r=await fetch(u,{signal:AbortSignal.timeout(6000)});
-    if(!r.ok)throw new Error("Reference service unavailable");
+    const r=await fetch(u,{signal:AbortSignal.timeout(7000)});
+    if(!r.ok)throw new Error("Service returned "+r.status);
     return r.json();
   };
-  // Plugins are opt-in AND intent-gated. Never search just because a plugin is enabled.
-  const wantsWeather=/\b(weather|forecast|rainfall|temperature)\b/i.test(q);
-  const w=q.match(/\b(?:weather|forecast|temperature|rain)\b.*?\b(?:in|at|for)\s+([\p{L}][\p{L}\s-]{1,45}?)(?:\s+(?:today|tomorrow|now|this week)|[?.!,]|$)/iu);
-  if(on.includes("weather")&&wantsWeather&&w){
-    try{
+  const add=(label,value)=>{out+="\n"+label+": "+value};
+  // Calculator: runs on this device; the expression is not sent to a third party.
+  if(on.includes("calculator")){
+    let expression=null;
+    const m=q.match(/(?:calculate|compute|solve|what is|what's)\s+([0-9πeE.+\-*/%^()\s]+)\s*[?]?$/i);
+    if(m)expression=m[1].replace(/π/g,"pi").replace(/^\s*\$ ?/,"").trim();
+    else if(/^[0-9πeE.+\-*/%^()\s]+$/.test(q.trim()))expression=q.trim().replace(/π/g,"pi");
+    if(expression&&/[0-9]/.test(expression)){
+      try{add("Local calculator result",calculateSafely(expression))}
+      catch(e){if(/calculate|compute|solve/i.test(q))add("Calculator",e.message)}
+    }
+  }
+  // Unit conversion: also local, no external request.
+  if(on.includes("units")){
+    const m=q.match(/(?:convert\s+)?([-+]?\d+(?:\.\d+)?)\s*([a-z°]+)\s+(?:to|in)\s+([a-z°]+)\b/i);
+    if(m){
+      const n=Number(m[1]),a=m[2].toLowerCase(),b=m[3].toLowerCase();
+      const aliases={kilometer:"km",kilometers:"km",kilometre:"km",kilometres:"km",meter:"m",meters:"m",metre:"m",metres:"m",centimeter:"cm",centimeters:"cm",centimetre:"cm",centimetres:"cm",millimeter:"mm",millimeters:"mm",mile:"mi",miles:"mi",inch:"in",inches:"in",incheses:"in",feet:"ft",foot:"ft",yard:"yd",yards:"yd",pound:"lb",pounds:"lb",lbs:"lb",gram:"g",grams:"g",kilogram:"kg",kilograms:"kg",ounce:"oz",ounces:"oz",litre:"l",litres:"l",liter:"l",liters:"l",milliliter:"ml",milliliters:"ml",millilitre:"ml",millilitres:"ml",celsius:"°c",centigrade:"°c",fahrenheit:"°f",kelvin:"k"};
+      const u=x=>aliases[x]||x;
+      const x=u(a),y=u(b),factor={mm:.001,cm:.01,m:1,km:1000,in:.0254,ft:.3048,yd:.9144,mi:1609.344,mg:.001,g:1,kg:1000,oz:28.349523125,lb:453.59237,ml:.001,l:1};
+      let answer=null;
+      if(x==="°c"||x==="°f"||x==="k"){
+        const c=x==="°c"?n:x==="°f"?(n-32)*5/9:n-273.15;
+        answer=y==="°c"?c:y==="°f"?c*9/5+32:y==="k"?c+273.15:null;
+      }else if(factor[x]&&factor[y]){
+        const groups={mm:"length",cm:"length",m:"length",km:"length",in:"length",ft:"length",yd:"length",mi:"length",mg:"mass",g:"mass",kg:"mass",oz:"mass",lb:"mass",ml:"volume",l:"volume"};
+        if(groups[x]===groups[y])answer=n*factor[x]/factor[y];
+      }
+      if(answer!==null&&Number.isFinite(answer))add("Local unit conversion",n+" "+a+" = "+Number(answer.toPrecision(8))+" "+b);
+    }
+  }
+  // Weather: location is sent to Open-Meteo only when this plugin is enabled.
+  if(on.includes("weather")&&/\b(weather|forecast|rainfall|temperature)\b/i.test(q)){
+    const w=q.match(/\b(?:weather|forecast|temperature|rain)\b.*?\b(?:in|at|for)\s+([\p{L}][\p{L}\s-]{1,45}?)(?:\s+(?:today|tomorrow|now|this week)|[?.!,]|$)/iu);
+    if(w)try{
       const geo=await get("https://geocoding-api.open-meteo.com/v1/search?count=1&name="+encodeURIComponent(w[1].trim()));
       const place=geo.results?.[0];
       if(place){
-        const forecast=await get("https://api.open-meteo.com/v1/forecast?latitude="+place.latitude+"&longitude="+place.longitude+"&current=temperature_2m,precipitation&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=3");
-        out+="\nWeather from Open-Meteo for "+place.name+", "+place.country+": "+JSON.stringify({current:forecast.current,daily:forecast.daily});
+        const forecast=await get("https://api.open-meteo.com/v1/forecast?latitude="+place.latitude+"&longitude="+place.longitude+"&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=3");
+        add("Weather from Open-Meteo for "+place.name+", "+place.country,JSON.stringify({timezone:place.timezone,current:forecast.current,daily:forecast.daily}));
       }
     }catch{toast("Weather plugin couldn’t get data")}
   }
-  const wantsWiki=/\b(wikipedia|wiki|look up|search for|research|find sources|cite sources)\b/i.test(q);
-  if(on.includes("wiki")&&wantsWiki){
+  // Wikipedia: only searched for explicit research/look-up requests.
+  if(on.includes("wiki")&&/\b(wikipedia|wiki|look up|search for|research|find sources|cite sources)\b/i.test(q)){
     try{
-      const r=await get("https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=2&prop=extracts&exintro=1&explaintext=1&gsrsearch="+encodeURIComponent(q.slice(0,250)));
-      Object.values(r.query?.pages||{}).forEach(p=>{if(p.extract)out+="\nWikipedia, "+p.title+": "+p.extract.slice(0,700)});
-    }catch{toast("Wikipedia plugin couldn’t get data")}
+      const r=await get("https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=3&prop=extracts&exintro=1&explaintext=1&gsrsearch="+encodeURIComponent(q.slice(0,250)));
+      Object.values(r.query?.pages||{}).forEach(p=>{
+        if(p.extract)add("Wikipedia: "+p.title,p.extract.slice(0,900)+" Source: https://en.wikipedia.org/wiki/"+encodeURIComponent(p.title.replace(/ /g,"_")));
+      });
+    }catch{toast("Wikipedia research couldn’t get data")}
+  }
+  // Dictionary based on Wiktionary data.
+  if(on.includes("dictionary")){
+    const d=q.match(/\b(?:define|definition of|meaning of|what is the meaning of|what does)\s+["“]?([a-z][a-z'-]{1,35})/i);
+    if(d)try{
+      const r=await get("https://api.opendictionary.dev/api/v2/entries/en/"+encodeURIComponent(d[1]));
+      const entry=r[0],definitions=[];
+      (entry.meanings||[]).slice(0,3).forEach(m=>(m.definitions||[]).slice(0,2).forEach(x=>definitions.push((m.partOfSpeech||"")+" — "+x.definition+(x.example?" Example: "+x.example:""))));
+      add("Dictionary definition for "+entry.word,definitions.join("\n")+" Source: "+(entry.sourceUrls||[]).join(", "));
+    }catch{toast("Dictionary couldn’t find that word")}
+  }
+  // Currency conversion: Frankfurter publishes reference rates, not live trading quotes.
+  if(on.includes("currency")){
+    const m=q.match(/(?:convert\s+)?(?:(\d[\d,]*(?:\.\d+)?)\s*)?([$€£]|[A-Z]{3})\s+(?:to|into|in)\s+([$€£]|[A-Z]{3})\b/i)
+      ||q.match(/(?:convert\s+)?([$€£])\s*(\d[\d,]*(?:\.\d+)?)\s+to\s+([A-Z]{3})\b/i);
+    if(m)try{
+      let amount=1,base="",quote="";
+      if(m.length===4&&m[2]&&m[3]&&/^\d/.test(m[1]||"")){amount=Number(m[1].replace(/,/g,""));base=m[2];quote=m[3]}
+      else if(m[1]&&m[2]&&m[3]){base=m[1];amount=Number(m[2].replace(/,/g,""));quote=m[3]}
+      const symbols={"$":"USD","€":"EUR","£":"GBP"};
+      base=(symbols[base]||base).toUpperCase();quote=(symbols[quote]||quote).toUpperCase();
+      if(/^[A-Z]{3}$/.test(base)&&/^[A-Z]{3}$/.test(quote)&&Number.isFinite(amount)){
+        if(base===quote)add("Currency conversion",amount+" "+base+" = "+amount+" "+quote);
+        else{
+          const rate=await get("https://api.frankfurter.dev/v2/rate/"+base.toLowerCase()+"/"+quote.toLowerCase());
+          add("Currency reference rate (Frankfurter, "+rate.date+")",amount+" "+base+" ≈ "+(amount*rate.rate).toLocaleString(undefined,{maximumFractionDigits:2})+" "+quote+"; rate "+rate.rate+". Reference rate, not a live trading quote.");
+        }
+      }
+    }catch{toast("Currency conversion unavailable for that pair")}
+  }
+  // Translation: MyMemory has a small free anonymous daily character allowance.
+  if(on.includes("translate")){
+    const t=q.match(/\btranslate\s+["“]?(.{1,420}?)["”]?\s+(?:from\s+([a-z]+)\s+)?to\s+([a-z]+)\s*[?.!]*$/i);
+    if(t){
+      const langs={english:"en",swahili:"sw",kiswahili:"sw",french:"fr",spanish:"es",german:"de",arabic:"ar",portuguese:"pt",italian:"it",chinese:"zh",japanese:"ja",hindi:"hi",kikuyu:"ki",luo:"luo"};
+      const from=langs[(t[2]||"english").toLowerCase()]||(t[2]||"en").toLowerCase();
+      const to=langs[t[3].toLowerCase()]||t[3].toLowerCase();
+      try{
+        const url="https://api.mymemory.translated.net/get?q="+encodeURIComponent(t[1].trim())+"&langpair="+encodeURIComponent(from+"|"+to);
+        const r=await get(url);
+        if(r.responseStatus===200&&r.responseData?.translatedText)add("Translation ("+from+" → "+to+")",r.responseData.translatedText+" Source: MyMemory");
+        else add("Translation","No reliable translation was returned.");
+      }catch{toast("Translation service unavailable")}
+    }
   }
   return out;
 }
 const ASK=/```ask\s*([\s\S]*?)```/;
-const visible=t=>t.replace(/```ask[\s\S]*$/,"").trim();
+const visible=t=>t.replace(/\x60\x60\x60ask[\s\S]*$/,"").replace(/(?:\\s*svg){4,}\\s*$/i,"").trim();
 function question(text){
   try{const q=JSON.parse(text.match(ASK)[1]);if(typeof q.question==="string"&&Array.isArray(q.options))return q}catch{}
 }
@@ -642,40 +782,45 @@ $("sgo").onclick=async()=>{
 };
 function panel(title,nodes){$("side").classList.remove("open");$("ptitle").textContent=title;$("pbody").replaceChildren(...nodes);if(!$("panel").open)$("panel").showModal()}
 
-async function memories(){
-  if(!session.token){toast("Sign in to use saved memories");$("auth").hidden=false;return}
-  let saved=[];
-  try{saved=(await cloudApi("/memories/list",{})).memories||[]}
-  catch(e){toast("Memories: "+e.message);return}
-  const note=el("p","item","Save only information you want Vevin to remember. Saved memories may be used in future answers when relevant. You can delete them anytime.");
-  const entry=el("textarea");entry.rows=2;entry.maxLength=500;entry.placeholder="Add a memory, e.g. I prefer explanations with simple examples.";entry.style.cssText="width:100%;min-height:74px;margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);font:inherit";
-  const add=button("Save memory",async()=>{
-    const content=entry.value.trim();if(!content){toast("Write a memory first");return}
-    add.disabled=true;
-    try{await cloudApi("/memories/save",{content});toast("Memory saved to your account");memories()}
-    catch(e){toast("Couldn’t save memory: "+e.message);add.disabled=false}
-  });
-  const list=saved.length?saved.map(m=>{
-    const card=el("div","item",m.content);
-    card.append(el("br"),button("Delete",async()=>{
-      if(!confirm("Delete this saved memory?"))return;
-      try{await cloudApi("/memories/delete",{id:m.id});memories();toast("Memory deleted")}
-      catch(e){toast("Couldn’t delete memory: "+e.message)}
-    }));
-    return card;
-  }):[el("p","item","No saved memories yet.")];
-  panel("Saved memories",[note,entry,add,...list,el("small","","Up to 50 memories per account. Each memory is limited to 500 characters.")]);
-}
-
 function library(){const l=load("vevin_lib");panel("Library",l.length?l.map((t,i)=>{const d=el("div","item",t.length>300?t.slice(0,300)+"…":t);d.append(el("br"),button("Copy",()=>copy(t)),button("Delete",()=>{l.splice(i,1);store("vevin_lib",l);library()}));return d}):[el("p","","Tap the bookmark under a reply to save it here.")])}
 function tasks(){const l=load("vevin_tasks"),input=el("input");input.placeholder="New task";input.setAttribute("aria-label","New task");
   const add=()=>{if(input.value.trim()){l.push({t:input.value.trim()});store("vevin_tasks",l);tasks()}};input.onkeydown=e=>{if(e.key==="Enter")add()};
   panel("Tasks",[input,button("Add",add),...l.map((k,i)=>{const d=el("div","item"),c=el("input");c.type="checkbox";c.checked=!!k.done;c.onchange=()=>{k.done=c.checked;store("vevin_tasks",l)};
     d.append(c," "+k.t+" ",button("Delete",()=>{l.splice(i,1);store("vevin_tasks",l);tasks()}));return d}),el("small","","Saved on this device. No reminders yet.")])}
-function plugs(){panel("Plugins",[["wiki","Wikipedia","Looks up your question for facts. Your question is sent to Wikipedia."],["weather","Weather","Ask “weather in Nairobi”. The place name is sent to Open-Meteo."]].map(([id,name,info])=>{
-  const d=el("label","item"),c=el("input");c.type="checkbox";c.checked=load("vevin_plugins").includes(id);c.onchange=()=>{const o=load("vevin_plugins").filter(x=>x!==id);if(c.checked)o.push(id);store("vevin_plugins",o)};
-  d.append(c," ",el("strong","",name),el("br"),info);d.style.display="block";return d}))}
-$("libbtn").onclick=library;$("memorybtn").onclick=memories;$("taskbtn").onclick=tasks;$("plugbtn").onclick=plugs;$("pclose").onclick=()=>$("panel").close();
+function plugs(){
+  const catalogue=[
+    {id:"wiki",group:"Research",name:"Wikipedia research",info:"Searches encyclopedia articles when you ask Vevin to research a topic. Your search phrase is sent to Wikipedia."},
+    {id:"weather",group:"Research",name:"Live weather",info:"Current conditions and a 3-day forecast. Your requested place is sent to Open-Meteo."},
+    {id:"dictionary",group:"Study",name:"Dictionary",info:"Definitions, parts of speech and examples from Wiktionary data. Only the word is sent."},
+    {id:"translate",group:"Study",name:"Translator",info:"Translate short text with MyMemory. The text and language pair are sent to the translation service; free anonymous daily limits apply."},
+    {id:"calculator",group:"Tools",name:"Calculator",info:"Solves arithmetic expressions locally in your browser. No question is sent to another service."},
+    {id:"units",group:"Tools",name:"Unit converter",info:"Converts common length, mass, volume and temperature units locally in your browser."},
+    {id:"currency",group:"Tools",name:"Currency converter",info:"Converts currencies using Frankfurter reference rates. Currency codes are sent to Frankfurter; values are not live trading quotes."}
+  ];
+  const enabled=load("vevin_plugins");
+  const intro=el("p","item","Choose which tools Vevin may use. Enabled plugins run only when your message matches their purpose.");
+  const status=el("p","item",enabled.length+" plugin"+(enabled.length===1?"":"s")+" enabled.");
+  const nodes=[intro,status];
+  ["Research","Study","Tools"].forEach(group=>{
+    nodes.push(el("h3","",group));
+    catalogue.filter(x=>x.group===group).forEach(item=>{
+      const d=el("label","item"),c=el("input");
+      c.type="checkbox";c.checked=enabled.includes(item.id);
+      c.onchange=()=>{
+        const next=load("vevin_plugins").filter(x=>x!==item.id);
+        if(c.checked)next.push(item.id);
+        store("vevin_plugins",next);
+        status.textContent=next.length+" plugin"+(next.length===1?"":"s")+" enabled.";
+      };
+      const strong=el("strong","",item.name);
+      d.append(c," ",strong,el("br"),el("small","",item.info));
+      d.style.cssText="display:block;padding:10px;border:1px solid var(--line);border-radius:12px;margin:7px 0";
+      nodes.push(d);
+    });
+  });
+  panel("Plugins",nodes);
+}
+$("libbtn").onclick=library;$("taskbtn").onclick=tasks;$("plugbtn").onclick=plugs;$("pclose").onclick=()=>$("panel").close();
 document.body.classList.add("landing-active");
 document.querySelectorAll(".landing-open").forEach(button=>{
   button.addEventListener("click",()=>{
