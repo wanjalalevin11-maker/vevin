@@ -912,7 +912,7 @@ $("profile-menu").onclick=()=>{closeAccountMenu();showProfile()};
 $("settings-menu").onclick=openSettings;
 $("help-menu").onclick=()=>{closeAccountMenu();showHelp()};
 $("logout-menu").onclick=()=>{closeAccountMenu();$("out").click()};
-$("openset").onclick=openSettings;
+
 document.addEventListener("click",e=>{
   if(!$("account-menu").hidden&&!$("account-menu").contains(e.target)&&!$("name").contains(e.target))closeAccountMenu();
 });
