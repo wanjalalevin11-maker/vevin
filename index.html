@@ -307,6 +307,21 @@ main.empty h1 img{border-radius:17px;box-shadow:0 8px 24px #00000015}
 const API="https://vevin-ai.wanjalalevin11.workers.dev",SESSION="vevin_session";
 let session={};try{session=JSON.parse(localStorage.getItem(SESSION))||{}}catch{}
 const KEY="vevin_chats:"+(session.email||"");
+const migrationTag="account-chat-migration-v1";
+
+if(session.email){
+  try{
+    const anon=JSON.parse(localStorage.getItem("vevin_chats:")||"[]");
+    const accountChats=JSON.parse(localStorage.getItem(KEY)||"[]");
+    if(Array.isArray(anon)&&anon.length){
+      const merged=new Map(accountChats.map(c=>[String(c.id),c]));
+      for(const c of anon)if(!merged.has(String(c.id)))merged.set(String(c.id),c);
+      localStorage.setItem(KEY,JSON.stringify([...merged.values()].slice(-100)));
+      localStorage.removeItem("vevin_chats:");
+    }
+  }catch{}
+}
+
 try{const old=localStorage.getItem("vevin_chats");if(session.email&&old&&!localStorage.getItem(KEY)){localStorage.setItem(KEY,old);localStorage.removeItem("vevin_chats")}}catch{}
 const $=id=>document.getElementById(id);
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
@@ -349,8 +364,8 @@ async function syncCloudChats(){
     for(const raw of chats){
       const local={...raw,id:String(raw.id),msgs:Array.isArray(raw.msgs)?raw.msgs:[],updated:Number(raw.updated)||0};
       if((tomb.get(local.id)||0)>=local.updated)continue;
-      if(!local.updated)local.updated=Date.now();
       const remote=merged.get(local.id);
+      if(!local.updated)local.updated=remote?0:Date.now();
       if(!remote||local.updated>remote.updated){merged.set(local.id,local);upload.push(local)}
     }
     chats=[...merged.values()].sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,100);
