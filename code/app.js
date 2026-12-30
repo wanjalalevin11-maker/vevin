@@ -6,7 +6,8 @@ let session = readJson(localStorage, SESSION_KEY, {});
 let conversations = readJson(localStorage, `vevin_code_chats:${session.email || ""}`, []);
 let current = null;
 let controller = null;
-let attachedFile = null;
+let attachedFiles = [];
+let codingMode = "Agent";
 let signingUp = false;
 
 function readJson(storage, key, fallback) {
@@ -74,6 +75,40 @@ function renderHistory() {
     button.title = conversation.title;
     button.onclick = () => setCurrent(conversation);
     history.append(button);
+  });
+}
+
+function renderContext() {
+  const container = $("context-files");
+  container.replaceChildren();
+  $("file-count").textContent = String(attachedFiles.length);
+  $("context-badge").textContent = String(attachedFiles.length);
+  $("context-mode").textContent = codingMode;
+  if (!attachedFiles.length) {
+    const empty = document.createElement("p");
+    empty.className = "context-empty";
+    empty.textContent = "Add files to give Vevin code context.";
+    container.append(empty);
+    return;
+  }
+  attachedFiles.forEach((file, index) => {
+    const item = document.createElement("div");
+    item.className = "context-file";
+    const icon = document.createElement("span");
+    icon.textContent = "</>";
+    const name = document.createElement("span");
+    name.textContent = file.name;
+    name.title = file.name;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", `Remove ${file.name}`);
+    remove.onclick = () => {
+      attachedFiles.splice(index, 1);
+      renderContext();
+    };
+    item.append(icon, name, remove);
+    container.append(item);
   });
 }
 
@@ -155,8 +190,13 @@ function newConversation() {
 }
 
 function buildPrompt(input) {
-  if (!attachedFile) return input;
-  return `${input}\n\nAttached file: ${attachedFile.name}\n\`\`\`\n${attachedFile.content.slice(0, 12000)}\n\`\`\``;
+  const modeInstructions = {
+    Agent: "Act as a coding agent: inspect the supplied context, plan the change, implement or explain the code, and call out verification steps.",
+    Review: "Act as a code reviewer: find concrete bugs, security issues, regressions, and missing tests. Do not make broad speculative changes.",
+    Ask: "Act as a code expert: explain the supplied code clearly, answer the question, and include concise examples when useful.",
+  };
+  const files = attachedFiles.map((file) => `Attached file: ${file.name}\n\`\`\`\n${file.content.slice(0, 12000)}\n\`\`\``).join("\n\n");
+  return `${modeInstructions[codingMode]}\n\n${input}${files ? `\n\n${files}` : ""}`;
 }
 
 async function submitPrompt(event) {
@@ -181,8 +221,9 @@ async function submitPrompt(event) {
   current.messages.push({ role: "assistant", content: "", pending: true });
   $("prompt").value = "";
   $("prompt").style.height = "";
-  attachedFile = null;
+  attachedFiles = [];
   $("file-chip").hidden = true;
+  renderContext();
   render();
   save();
 
@@ -311,21 +352,28 @@ document.querySelectorAll(".starter-card").forEach((button) => {
   });
 });
 $("attach-button").addEventListener("click", () => $("file-input").click());
+$("add-context").addEventListener("click", () => $("file-input").click());
 $("file-input").addEventListener("change", async (event) => {
-  const file = event.target.files[0];
+  const files = [...event.target.files];
   event.target.value = "";
-  if (!file) return;
-  if (file.size > 200000) {
-    setStatus("That file is too large. Attach a file under 200 KB.", true);
-    return;
+  if (!files.length) return;
+  for (const file of files) {
+    if (file.size > 200000) {
+      setStatus(`${file.name} is too large. Attach files under 200 KB.`, true);
+      continue;
+    }
+    if (!attachedFiles.some((item) => item.name === file.name)) {
+      attachedFiles.push({ name: file.name, content: await file.text() });
+    }
   }
-  attachedFile = { name: file.name, content: await file.text() };
-  $("file-name").textContent = file.name;
+  $("file-name").textContent = attachedFiles.length === 1 ? attachedFiles[0].name : `${attachedFiles.length} files`;
   $("file-chip").hidden = false;
+  renderContext();
 });
 $("remove-file").addEventListener("click", () => {
-  attachedFile = null;
+  attachedFiles = [];
   $("file-chip").hidden = true;
+  renderContext();
 });
 $("top-signin").addEventListener("click", () => {
   if (!session.token) {
@@ -361,15 +409,39 @@ $("preview-dialog").addEventListener("close", () => {
 $("nav-chat").addEventListener("click", () => {
   $("nav-chat").classList.add("active");
   $("nav-preview").classList.remove("active");
+  $("active-view").textContent = "Code";
   $("prompt").focus();
 });
 $("nav-preview").addEventListener("click", () => {
+  $("nav-preview").classList.add("active");
+  $("nav-chat").classList.remove("active");
+  $("active-view").textContent = "Preview";
   const lastReply = [...(current?.messages || [])].reverse().find((message) => message.role === "assistant" && !message.pending);
   const code = lastReply ? findCode(lastReply.content) : null;
   if (code) showPreview(code);
   else setStatus("Ask Vevin to build an HTML page, then preview the reply.");
 });
 $("mobile-menu").addEventListener("click", () => $("sidebar").classList.toggle("open"));
+$("mode-button").addEventListener("click", () => $("mode-dialog").showModal());
+$("mode-close").addEventListener("click", () => $("mode-dialog").close());
+document.querySelectorAll(".mode-option").forEach((option) => {
+  option.addEventListener("click", () => {
+    codingMode = option.dataset.mode;
+    document.querySelectorAll(".mode-option").forEach((item) => {
+      const selected = item === option;
+      item.classList.toggle("active", selected);
+      item.querySelector("b").textContent = selected ? "✓" : "";
+    });
+    $("mode-label").textContent = codingMode;
+    $("mode-dialog").close();
+    renderContext();
+  });
+});
+$("context-toggle").addEventListener("click", () => $("context-panel").classList.toggle("closed"));
+$("context-close").addEventListener("click", () => $("context-panel").classList.add("closed"));
+$("repository-switcher").addEventListener("click", () => {
+  $("context-toggle").click();
+});
 document.querySelector(".main").addEventListener("click", (event) => {
   if (event.target.closest(".mobile-menu")) return;
   $("sidebar").classList.remove("open");
@@ -377,3 +449,4 @@ document.querySelector(".main").addEventListener("click", (event) => {
 
 updateAccount();
 render();
+renderContext();

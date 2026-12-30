@@ -13,11 +13,14 @@
   <aside class="sidebar" id="sidebar">
     <a class="brand" href="./" aria-label="Vevin Code home"><span class="brand-mark">&lt;/&gt;</span><span>vevin<span class="brand-light">code</span></span></a>
     <button class="new-chat" id="new-chat"><span aria-hidden="true">＋</span> New conversation</button>
-    <a class="side-link" href="../" style="text-decoration:none"><span>←</span> Back to Vevin chat</a>
-    <p class="side-label">YOUR WORKSPACE</p>
-    <button class="side-link active" id="nav-chat"><span>⌘</span> Code assistant</button>
-    <button class="side-link" id="nav-preview"><span>▣</span> Preview code</button>
-    <p class="side-label recent-label">RECENT</p>
+    <a class="back-to-vevin" href="../"><span>←</span> Back to Vevin</a>
+    <p class="side-label">WORKSPACE</p>
+    <button class="repository-switcher" id="repository-switcher"><span class="repo-icon">◆</span><span><strong id="repository-name">Local workspace</strong><small id="repository-status">No repository selected</small></span><span class="chevron">⌄</span></button>
+    <nav class="side-nav" aria-label="Workspace">
+      <button class="side-link active" id="nav-chat"><span>⌘</span> Code</button>
+      <button class="side-link" id="nav-preview"><span>▣</span> Preview</button>
+    </nav>
+    <p class="side-label recent-label">RECENT TASKS</p>
     <div id="history" class="history"></div>
     <div class="side-bottom">
       <p class="privacy-note"><span>◈</span> Your code stays in this browser until you send it.</p>
@@ -28,33 +31,49 @@
   <main class="main">
     <header class="topbar">
       <button class="mobile-menu" id="mobile-menu" aria-label="Toggle navigation">☰</button>
-      <div class="breadcrumbs"><span>Workspace</span><span class="crumb-slash">/</span><strong>Code assistant</strong></div>
+      <div class="breadcrumbs"><span id="repo-breadcrumb">Local workspace</span><span class="crumb-slash">/</span><strong id="active-view">Code</strong></div>
       <div class="top-actions">
-        <span class="service-status"><i></i> AI ready</span>
+        <button class="mode-button" id="mode-button" aria-label="Change coding mode"><span class="mode-dot"></span><span id="mode-label">Agent</span><span>⌄</span></button>
+        <span class="service-status"><i></i><span id="service-label">AI ready</span></span>
         <button class="top-signin" id="top-signin">Sign in</button>
       </div>
     </header>
-    <section class="work-area" id="work-area">
-      <div class="welcome" id="welcome">
-        <div class="welcome-pill"><span>✳</span> YOUR CODING COMPANION</div>
-        <h1>Make progress<br>on <span>your code.</span></h1>
-        <p class="welcome-copy">Get unstuck, understand a codebase, or turn an idea into a working first draft. Tell Vevin what you're building.</p>
-        <div class="starter-grid">
-          <button class="starter-card" data-prompt="Explain this code to me step by step:"><span class="starter-icon purple">⌘</span><span><strong>Understand code</strong><small>Get a clear, step-by-step explanation</small></span><span class="starter-arrow">↗</span></button>
-          <button class="starter-card" data-prompt="Help me debug this issue. Here's what happens and what I expected:"><span class="starter-icon orange">⌁</span><span><strong>Fix a bug</strong><small>Find the cause and suggest a fix</small></span><span class="starter-arrow">↗</span></button>
-          <button class="starter-card" data-prompt="Review this code for bugs, edge cases, and improvements:"><span class="starter-icon green">⌕</span><span><strong>Review code</strong><small>Spot issues and improve quality</small></span><span class="starter-arrow">↗</span></button>
-          <button class="starter-card" data-prompt="Build a small web app that:"><span class="starter-icon blue">✳</span><span><strong>Build something</strong><small>Go from an idea to a first draft</small></span><span class="starter-arrow">↗</span></button>
+    <div class="workspace" id="workspace">
+      <section class="work-area" id="work-area">
+        <div class="welcome" id="welcome">
+          <div class="welcome-pill"><span>✳</span> YOUR CODING AGENT</div>
+          <h1>Build and fix<br><span>with confidence.</span></h1>
+          <p class="welcome-copy">Work through a codebase, debug an issue, or implement a feature. Add context and Vevin will take the next step.</p>
+          <div class="starter-grid">
+            <button class="starter-card" data-prompt="Inspect this codebase and explain how it works:"><span class="starter-icon purple">⌘</span><span><strong>Explore code</strong><small>Understand structure and behavior</small></span><span class="starter-arrow">↗</span></button>
+            <button class="starter-card" data-prompt="Diagnose this bug, explain the root cause, and implement a focused fix:"><span class="starter-icon orange">⌁</span><span><strong>Fix a bug</strong><small>Diagnose, patch, and verify</small></span><span class="starter-arrow">↗</span></button>
+            <button class="starter-card" data-prompt="Review the current changes for bugs, regressions, and missing tests:"><span class="starter-icon green">⌕</span><span><strong>Review changes</strong><small>Find issues before they ship</small></span><span class="starter-arrow">↗</span></button>
+            <button class="starter-card" data-prompt="Implement this feature in the existing codebase:"><span class="starter-icon blue">✳</span><span><strong>Build a feature</strong><small>Plan, implement, and test</small></span><span class="starter-arrow">↗</span></button>
+          </div>
         </div>
-      </div>
-      <div class="messages" id="messages" aria-live="polite"></div>
-    </section>
+        <div class="messages" id="messages" aria-live="polite"></div>
+      </section>
+      <aside class="context-panel" id="context-panel">
+        <div class="context-header"><strong>Context</strong><button id="context-close" aria-label="Close context panel">×</button></div>
+        <div class="context-section">
+          <div class="context-label"><span>FILES</span><button id="add-context" title="Add file context">＋</button></div>
+          <div id="context-files" class="context-files"><p class="context-empty">Add files to give Vevin code context.</p></div>
+        </div>
+        <div class="context-section">
+          <div class="context-label"><span>SESSION</span></div>
+          <div class="session-stat"><span>Attached files</span><strong id="file-count">0</strong></div>
+          <div class="session-stat"><span>Mode</span><strong id="context-mode">Agent</strong></div>
+          <div class="session-stat"><span>Working directory</span><strong>Browser</strong></div>
+        </div>
+      </aside>
+    </div>
     <div class="composer-wrap">
       <div class="file-chip" id="file-chip" hidden><span>▤</span><span id="file-name"></span><button id="remove-file" aria-label="Remove attached file">×</button></div>
       <form id="composer" class="composer">
-        <input type="file" id="file-input" hidden accept=".txt,.md,.json,.js,.jsx,.ts,.tsx,.py,.html,.css,.scss,.java,.go,.rs,.php,.sql,.sh,.yaml,.yml,.xml,.svg">
-        <button class="attach-button" id="attach-button" type="button" aria-label="Attach a code file">＋</button>
-        <textarea id="prompt" rows="1" placeholder="Ask about your code or describe what to build…" aria-label="Message Vevin Code"></textarea>
-        <div class="composer-footer"><span><kbd>↵</kbd> to send <span class="footer-sep">·</span> <kbd>⇧ ↵</kbd> new line</span><button id="send-button" type="submit"><span>Send</span><span class="send-arrow">↑</span></button></div>
+        <input type="file" id="file-input" hidden multiple accept=".txt,.md,.json,.js,.jsx,.ts,.tsx,.py,.html,.css,.scss,.java,.go,.rs,.php,.sql,.sh,.yaml,.yml,.xml,.svg">
+        <button class="attach-button" id="attach-button" type="button" aria-label="Attach code files">＋</button>
+        <textarea id="prompt" rows="1" placeholder="Ask Vevin to change, debug, or explain…" aria-label="Message Vevin Code"></textarea>
+        <div class="composer-footer"><span><button class="context-toggle" id="context-toggle" type="button">Context <b id="context-badge">0</b></button><span class="footer-sep">·</span><kbd>⌘ ↵</kbd> send</span><button id="send-button" type="submit"><span>Send</span><span class="send-arrow">↑</span></button></div>
       </form>
       <p class="disclaimer">Vevin can make mistakes. Review generated code before using it.</p>
     </div>
@@ -76,6 +95,13 @@
     </form>
     <button class="auth-toggle" id="auth-toggle" type="button">New to Vevin? <strong>Create an account</strong></button>
     <p class="auth-privacy">By continuing, you agree not to share sensitive information in your prompts.</p>
+  </dialog>
+
+  <dialog class="mode-dialog" id="mode-dialog">
+    <div class="mode-dialog-header"><strong>Coding mode</strong><button id="mode-close" aria-label="Close coding mode">×</button></div>
+    <button class="mode-option active" data-mode="Agent"><span class="mode-option-icon">✳</span><span><strong>Agent</strong><small>Plan and implement changes across the task</small></span><b>✓</b></button>
+    <button class="mode-option" data-mode="Review"><span class="mode-option-icon">⌕</span><span><strong>Review</strong><small>Find bugs and regressions without changing code</small></span><b></b></button>
+    <button class="mode-option" data-mode="Ask"><span class="mode-option-icon">⌘</span><span><strong>Ask</strong><small>Explain code and answer questions</small></span><b></b></button>
   </dialog>
 
   <dialog class="preview-dialog" id="preview-dialog">

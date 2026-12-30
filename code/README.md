@@ -15,7 +15,9 @@ The app uses the existing Vevin AI service for account sign-in and AI responses.
 ## Features
 
 - Code-focused assistant prompts for explanations, debugging, reviews, and app ideas
-- Optional text/code file attachment (up to 200 KB; at most 12,000 characters are sent)
+- Agent, Review, and Ask coding modes
+- Multiple text/code file attachments (up to 200 KB per file; at most 12,000 characters per file are sent)
+- Workspace context panel for attached files and session settings
 - Streaming responses, conversation history, and copy actions
 - Sandboxed preview for HTML code blocks
 - Responsive desktop and mobile layouts
