@@ -1353,4 +1353,13 @@ body:not(.landing-active) main{border-right:0}
 @supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin!important;scrollbar-color:#80808055 transparent!important}}
 #side,#chat,#landing,#account-menu{overscroll-behavior:contain}
 </style>
+<style>
+/* compact sidebar, no visible scrollbar (still scrolls) */
+@media (min-width:701px){body:not(.landing-active):not(.closed){grid-template-columns:200px minmax(0,1fr)!important}}
+#side{width:auto;min-width:0;padding-left:8px!important;padding-right:8px!important;scrollbar-width:none!important}
+#side::-webkit-scrollbar{display:none!important}
+#side>button:not(.account-trigger){min-height:32px!important;padding:5px 9px!important;margin:1px 0!important;font-size:13px}
+#side h3{margin:8px 9px 2px!important}
+#side #find{min-height:34px;margin:6px 0!important;font-size:13px}
+</style>
 </body></html>
