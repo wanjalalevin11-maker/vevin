@@ -922,8 +922,8 @@ async function plugins(q){
   }
   return out;
 }
-const ASK=/```ask\s*([\s\S]*?)```/;
-const visible=t=>t.replace(/\x60\x60\x60ask[\s\S]*$/,"").replace(/(?:\s*svg){4,}\s*$/i,"").trim();
+const ASK=/```(?:ask\s*|[\w-]*\s*(?=\{\s*"question"))([\s\S]*?)```/i;
+const visible=t=>t.replace(/\x60\x60\x60(?:ask|[\w-]*\s*\{\s*"question")[\s\S]*$/i,"").replace(/(?:\s*svg){4,}\s*$/i,"").trim();
 function question(text){
   try{const q=JSON.parse(text.match(ASK)[1]);if(typeof q.question==="string"&&Array.isArray(q.options))return q}catch{}
 }
@@ -1128,7 +1128,7 @@ function showHelp(){
   const links=[];
   [["Plugins","Open the plugin centre to enable research and utility tools.",()=>plugs()],
    ["Code Studio","Build and preview a small web app.",()=>$("studiobtn").click()],
-   ["Vevin Code","Open the separate coding workspace.","code/"]].forEach(([name,desc,action])=>{
+   ].forEach(([name,desc,action])=>{
     const row=el("div","item");row.append(el("strong","",name),el("br"),el("small","",desc));
     if(typeof action==="string"){const a=el("a");a.href=action;a.textContent="Open";row.append(el("br"),a)}
     else row.append(button("Open",()=>{$("panel").close();action()}));
@@ -1274,4 +1274,31 @@ document.querySelectorAll(".landing-open").forEach(button=>{
   });
 });
 cur=chats[0];draw();if(session.token)syncCloudChats();window.addEventListener("online",()=>{if(session.token)syncCloudChats()});
-</script></body></html>
+</script><style>
+/* one coding tool in the sidebar */
+#vevin-code-link,#codebtn{display:none!important}
+/* sidebar: nothing overlaps or gets cut off */
+#side .side-quick{display:none!important}
+#side #list{flex:1 1 0;min-height:60px;overflow-y:auto}
+#side>.account-area{flex-shrink:0;margin-top:auto}
+@media (max-height:760px){#side>button,#side h3{padding-top:5px!important;padding-bottom:5px!important;margin-top:2px!important;margin-bottom:2px!important}#side>button{min-height:0!important}#side{overflow-y:auto}}
+/* welcome hero */
+.landing-hero{background:radial-gradient(90% 120% at 85% 10%,#6d4cff55,transparent 60%),radial-gradient(80% 110% at 10% 100%,#12c9c955,transparent 60%),#07201b;border-radius:28px;padding:clamp(24px,5vw,64px)!important;margin-top:12px}
+.landing-hero .landing-copy h1,.landing-hero .landing-copy h1 span{color:#fff}
+.landing-hero .landing-copy>p{color:#cfe3dc}
+.landing-hero .eyebrow{color:#cfe3dc;border-color:#ffffff33}
+.landing-hero .landing-primary{background:#fff!important;color:#07201b!important}
+.landing-hero .landing-secondary{color:#fff!important}
+.starters{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.starters button{background:#ffffff14;color:#fff;border:1px solid #ffffff30;border-radius:999px;padding:9px 14px;cursor:pointer}
+.starters button:hover{background:#ffffff2b}
+</style>
+<script>
+(()=>{const box=document.querySelector(".landing-copy");if(!box)return;
+const row=document.createElement("div");row.className="starters";
+[["Plan my week","Help me plan my week. Ask me what I need to get done."],["Explain a topic","Explain this topic in simple steps: "],["Draft a message","Help me write a message to "]].forEach(([label,text])=>{
+const b=document.createElement("button");b.type="button";b.textContent=label;
+b.onclick=()=>{document.querySelector(".landing-open").click();const i=document.getElementById("input");if(i){i.value=text;i.focus()}};row.append(b)});
+box.append(row)})();
+</script>
+</body></html>
