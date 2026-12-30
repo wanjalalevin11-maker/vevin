@@ -942,27 +942,48 @@ $("sclose").onclick=()=>$("studio").close();$("studio").onclose=()=>{$("sview").
 $("stab").onclick=()=>{const toCode=$("scode").hidden;$("scode").hidden=!toCode;$("sview").hidden=toCode;$("stab").textContent=toCode?"Show preview":"Show code";if(!toCode)sshow()};
 $("sundo").onclick=()=>{if(building||!prev)return;[prev,$("scode").value]=[$("scode").value,prev];sshow()};
 $("sdl").onclick=()=>{const a=el("a");a.href=URL.createObjectURL(new Blob([$("scode").value],{type:"text/html"}));a.download="app.html";a.click();URL.revokeObjectURL(a.href)};
+function extractStudioHtml(text){
+  const fenced=text.match(/```html\s*\n([\s\S]*?)```/i);
+  const source=fenced?.[1]||text.match(/<!doctype html[\s\S]*?<\/html\s*>/i)?.[0];
+  if(!source)throw new Error("Vevin didn’t return a complete HTML app. Your current project is unchanged; try a smaller step.");
+  const html=source.trim();
+  if(!/<html(?:\s|>)/i.test(html)||!/<\/html\s*>/i.test(html)||!/<body(?:\s|>)/i.test(html)||!/<\/body\s*>/i.test(html)){
+    throw new Error("The generated app is incomplete. Your current project is unchanged; ask for a smaller change.");
+  }
+  const parsed=new DOMParser().parseFromString(html,"text/html");
+  for(const script of parsed.querySelectorAll("script:not([src])")){
+    const type=(script.getAttribute("type")||"").trim().toLowerCase();
+    if(type&&type!=="text/javascript"&&type!=="application/javascript"&&type!=="text/ecmascript"&&type!=="application/ecmascript")continue;
+    try{new Function(script.textContent)}
+    catch(e){throw new Error("The generated app has a JavaScript syntax error: "+e.message+". Your current project is unchanged; ask Vevin to fix it.")}
+  }
+  return html;
+}
 $("sgo").onclick=async()=>{
   const ask=$("sask").value.trim(),old=$("scode").value;
   if(!ask||building)return;
   if(old.length>26000){$("sstat").textContent="This project is too large to change here. Download it, then start a new one.";return}
   building=true;$("sgo").disabled=true;$("sstat").textContent="Building…";
-  let text="",buf="";
+  let text="",buf="",finishReason="";
   try{
     const content=(old?"Current app:\n```html\n"+old+"\n```\nChange: ":"Build: ")+ask.slice(0,2000);
     const res=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.token},body:JSON.stringify({messages:[{role:"user",content}],stream:true,agent:"builder"})});
     if(res.status===401){$("studio").close();$("auth").hidden=false}
     if(!res.ok)throw new Error((await res.json().catch(()=>({}))).error||"Request failed");
     const reader=res.body.pipeThrough(new TextDecoderStream()).getReader();
+    const readEvent=l=>{
+      if(!l.startsWith("data:")||l.includes("[DONE]"))return;
+      try{const j=JSON.parse(l.slice(5));text+=j.choices?.[0]?.delta?.content||j.response||"";finishReason=j.choices?.[0]?.finish_reason||finishReason}catch{}
+    };
     for(;;){const{done,value}=await reader.read();if(done)break;
       const lines=(buf+value).split("\n");buf=lines.pop();
-      for(const l of lines){if(!l.startsWith("data:")||l.includes("[DONE]"))continue;
-        try{const j=JSON.parse(l.slice(5));text+=j.choices?.[0]?.delta?.content||j.response||""}catch{}}
+      for(const l of lines)readEvent(l);
       $("sstat").textContent="Building… "+text.length+" characters";
     }
-    const m=text.match(/```html\s*\n([\s\S]*?)\n```/);
-    if(!m)throw new Error("The code came back incomplete. Try a smaller step.");
-    prev=old;$("scode").value=m[1];$("sask").value="";sshow();
+    if(buf)readEvent(buf);
+    if(finishReason==="length"&&!/<\/html\s*>/i.test(text))throw new Error("Vevin reached its output limit before completing the app. Your current project is unchanged; split this into smaller changes.");
+    const html=extractStudioHtml(text);
+    prev=old;$("scode").value=html;$("sask").value="";sshow();
     $("sstat").textContent="Done. Ask for a change, or tap Undo.";
   }catch(e){$("sstat").textContent=e.message}
   building=false;$("sgo").disabled=false;
