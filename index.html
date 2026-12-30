@@ -1365,6 +1365,11 @@ body:not(.landing-active) main{border-right:0}
 <style>.landing-brand,.preview-brand,.side-brand,.welcome-logo,#login>img{cursor:pointer}</style>
 <script>
 /* Clicking the Vevin logo reloads the app */
-document.addEventListener("click",e=>{if(e.target.closest(".landing-brand,.preview-brand,.side-brand,.welcome-logo,#login>img"))location.reload()});
+document.addEventListener("click",event=>{
+  const logo=event.target instanceof Element
+    ? event.target.closest(".landing-brand,.preview-brand,.side-brand,.welcome-logo,#login>img")
+    : null;
+  if(logo) window.location.reload();
+});
 </script>
 </body></html>
