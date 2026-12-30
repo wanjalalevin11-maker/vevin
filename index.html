@@ -499,7 +499,7 @@ async function cloudApi(path,body={}){
 async function syncChatToCloud(chat){
   if(!session.token||!chat)return;
   const safe={id:String(chat.id),title:chat.title||"New chat",agent:chat.agent||"",updated:Number(chat.updated)||Date.now(),
-    msgs:(Array.isArray(chat.msgs)?chat.msgs:[]).slice(-60).map(m=>({role:m.role,content:String(m.content||"").slice(0,3000)}))};
+    msgs:(Array.isArray(chat.msgs)?chat.msgs:[]).slice(-60).map(m=>({role:m.role,content:String(m.content||"").slice(0,12000)}))};
   return cloudApi("/chats/sync",{chat:safe});
 }
 function scheduleChatSync(chat){
@@ -527,7 +527,7 @@ async function syncCloudChats(){
       if((tomb.get(local.id)||0)>=local.updated)continue;
       const remote=merged.get(local.id);
       if(!local.updated)local.updated=remote?0:Date.now();
-      if(!remote||local.updated>remote.updated){merged.set(local.id,local);upload.push(local)}
+      if(!remote||local.updated>=remote.updated){merged.set(local.id,local);if(!remote||local.updated>remote.updated)upload.push(local)}
     }
     chats=[...merged.values()].sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,100);
     cur=chats.find(c=>String(c.id)===currentId)||chats[0]||null;
