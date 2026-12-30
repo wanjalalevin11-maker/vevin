@@ -1362,4 +1362,9 @@ body:not(.landing-active) main{border-right:0}
 #side h3{margin:8px 9px 2px!important}
 #side #find{min-height:34px;margin:6px 0!important;font-size:13px}
 </style>
+<style>.landing-brand,.preview-brand,.side-brand,.welcome-logo,#login>img{cursor:pointer}</style>
+<script>
+/* Clicking the Vevin logo reloads the app */
+document.addEventListener("click",e=>{if(e.target.closest(".landing-brand,.preview-brand,.side-brand,.welcome-logo,#login>img"))location.reload()});
+</script>
 </body></html>
