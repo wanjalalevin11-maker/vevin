@@ -1325,4 +1325,20 @@ body.landing-active #side{display:none!important}
 #landing .preview-bar{background:#18211e;border-color:#2a3732;color:#9aaaa3}
 #landing .preview-send{background:#8fe0bd;color:#07201b}
 </style>
+<style>
+/* fill the whole window */
+@media (min-width:701px){
+body:not(.landing-active){padding:0!important;margin:0;gap:0;width:100%;max-width:none!important;height:100dvh}
+body:not(.landing-active) #side,body:not(.landing-active) main{height:100dvh;margin:0;border-radius:0!important;border-top:0;border-bottom:0;box-shadow:none}
+body:not(.landing-active) #side{border-left:0}
+body:not(.landing-active) main{border-right:0}
+}
+/* whole sidebar scrolls above the account, so chats stay readable */
+#side{overflow-y:auto!important}
+#side #list{flex:0 0 auto;min-height:0;overflow:visible}
+#side>*{flex-shrink:0}
+#side>.account-area{position:sticky!important;bottom:0;background:var(--workspace-side,#111413);z-index:20}
+/* room under the last reply */
+#chat{padding-bottom:32px!important;scroll-padding-bottom:32px}
+</style>
 </body></html>
