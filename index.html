@@ -1341,4 +1341,16 @@ body:not(.landing-active) main{border-right:0}
 /* room under the last reply */
 #chat{padding-bottom:32px!important;scroll-padding-bottom:32px}
 </style>
+<style>
+/* slim scrollbars without arrows, everywhere */
+*{scrollbar-width:auto!important;scrollbar-color:auto!important}
+*::-webkit-scrollbar{width:6px!important;height:6px!important}
+*::-webkit-scrollbar-button{display:none!important;width:0!important;height:0!important}
+*::-webkit-scrollbar-track,*::-webkit-scrollbar-corner{background:transparent!important}
+*::-webkit-scrollbar-thumb{background:#80808055!important;border-radius:6px}
+*::-webkit-scrollbar-thumb:hover{background:#808080aa!important}
+#side:not(:hover)::-webkit-scrollbar-thumb{background:transparent!important}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin!important;scrollbar-color:#80808055 transparent!important}}
+#side,#chat,#landing,#account-menu{overscroll-behavior:contain}
+</style>
 </body></html>
