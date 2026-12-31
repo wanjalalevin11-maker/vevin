@@ -562,6 +562,10 @@ main.empty #form{margin-bottom:18px}
   #form #agent{max-width:116px}
 }
 
+</style><style>
+#panel:has(.vt){width:min(1000px,96vw);max-width:96vw;max-height:90dvh;padding:24px}
+.vt-top{display:flex;gap:12px;justify-content:flex-end;align-items:center}.vt-top input{max-width:320px;min-width:0}.vt-top button,.vt-editor button[type=submit]{background:#24d4dc;color:#06272b;border:0;font-weight:650;white-space:nowrap}.vt-hero{text-align:center;padding:32px 8px 20px}.vt-symbol{font-size:48px;color:var(--accent);line-height:1.2}.vt-hero h2{font-size:30px;margin:10px 0}.vt-hero p,.vt-card small,.vt-task small{color:var(--mute)}.vt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.vt-card{display:flex;align-items:center;text-align:left;gap:16px;padding:18px!important;min-height:90px;border:1px solid var(--line);border-radius:20px;background:var(--side)}.vt-card:hover{border-color:var(--accent)}.vt-card strong,.vt-task strong,.vt-card small,.vt-task small{display:block}.vt-icon{font-size:28px;color:var(--accent);min-width:32px;text-align:center}.vt-arrow{margin-left:auto;font-size:24px}.vt-task{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}.vt-task span{flex:1}.vt-editor{max-width:95vw}.vt-editor form{display:grid;gap:12px}.vt-editor input,.vt-editor select{padding:8px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px}
+@media(max-width:650px){.vt-grid{grid-template-columns:1fr}.vt-top{flex-wrap:wrap}.vt-hero{padding:16px 4px}}
 </style></head><body>
 <section id="landing" aria-label="Vevin AI landing page">
   <nav class="landing-nav" aria-label="Primary navigation">
@@ -1224,10 +1228,20 @@ $("sgo").onclick=async()=>{
 function panel(title,nodes){$("side").classList.remove("open");$("ptitle").textContent=title;$("pbody").replaceChildren(...nodes);if(!$("panel").open)$("panel").showModal()}
 
 function library(){const l=load("vevin_lib");panel("Library",l.length?l.map((t,i)=>{const d=el("div","item",t.length>300?t.slice(0,300)+"…":t);d.append(el("br"),button("Copy",()=>copy(t)),button("Delete",()=>{l.splice(i,1);store("vevin_lib",l);library()}));return d}):[el("p","","Tap the bookmark under a reply to save it here.")])}
-function tasks(){const l=load("vevin_tasks"),input=el("input");input.placeholder="New task";input.setAttribute("aria-label","New task");
-  const add=()=>{if(input.value.trim()){l.push({t:input.value.trim()});store("vevin_tasks",l);tasks()}};input.onkeydown=e=>{if(e.key==="Enter")add()};
-  panel("Tasks",[input,button("Add",add),...l.map((k,i)=>{const d=el("div","item"),c=el("input");c.type="checkbox";c.checked=!!k.done;c.onchange=()=>{k.done=c.checked;store("vevin_tasks",l)};
-    d.append(c," "+k.t+" ",button("Delete",()=>{l.splice(i,1);store("vevin_tasks",l);tasks()}));return d}),el("small","","Saved on this device. No reminders yet.")])}
+function tasks(){
+const l=load("vevin_tasks"),root=el("div","vt"),top=el("div","vt-top"),q=el("input"),list=el("div","vt-list");
+q.placeholder="Search tasks…";q.setAttribute("aria-label","Search tasks");top.append(q,button("+ Add Task",()=>edit()));root.append(top,list);
+const examples=[["▶","What to watch","Pick movies or shows every Friday night.","weekly"],["▣","Find a job","Find new job matches every Monday and Thursday.","weekly"],["▦","Plan my weekend","Suggest weekend ideas every Thursday.","weekly"],["◎","Learn a language","Send a daily lesson under 10 minutes.","daily"],["▤","Recommend a book","Pick three books each month.","monthly"],["⌂","Organize my home","Suggest a small home task each Saturday.","weekly"]];
+function edit(x){
+const d=el("dialog","vt-editor"),form=el("form"),name=el("input"),date=el("input"),repeat=el("select");name.placeholder="Task name";name.required=true;name.value=x?x[1]:"";date.type="datetime-local";date.required=true;
+["once","daily","weekly","monthly"].forEach(v=>{let o=el("option","",v);o.value=v;repeat.append(o)});repeat.value=x?x[3]:"once";
+const save=el("button","","Save task");save.type="submit";form.append(el("h2","","Add task"),name,el("label","","When"),date,el("label","","Repeat"),repeat,el("small","","Saved on this device. Scheduling requires Vevin to be open; automatic delivery is not yet available."),save,button("Cancel",()=>d.close()));d.append(form);document.body.append(d);d.addEventListener("close",()=>d.remove(),{once:true});form.onsubmit=e=>{e.preventDefault();if(!name.value.trim()||!date.value)return;l.push({t:name.value.trim(),due:new Date(date.value).toISOString(),repeat:repeat.value});store("vevin_tasks",l);d.close();tasks()};d.showModal();name.focus();
+}
+function draw(){list.replaceChildren();let matches=l.map((k,i)=>({k,i})).filter(({k})=>String(k.t||"").toLowerCase().includes(q.value.toLowerCase()));
+if(!l.length&&!q.value){let hero=el("div","vt-hero");hero.append(el("div","vt-symbol","▣"),el("h2","","Schedule a task"),el("p","","Let Vevin take care of your tasks, so you don’t have to."));list.append(hero);let grid=el("div","vt-grid");examples.forEach(x=>{let c=button("",()=>edit(x));c.className="vt-card";let label=el("span");label.append(el("strong","",x[1]),el("small","",x[2]));c.append(el("span","vt-icon",x[0]),label,el("span","vt-arrow","›"));grid.append(c)});list.append(grid);return}
+if(!matches.length)list.append(el("p","","No matching tasks."));
+matches.forEach(({k,i})=>{let card=el("div","vt-task"),c=el("input");c.type="checkbox";c.checked=!!k.done;c.setAttribute("aria-label","Complete task");c.onchange=()=>{k.done=c.checked;store("vevin_tasks",l)};let info=el("span");info.append(el("strong","",k.t),el("small","",k.due?new Date(k.due).toLocaleString()+" · "+(k.repeat||"once"):"No schedule"));card.append(c,info,button("Delete",()=>{l.splice(i,1);store("vevin_tasks",l);draw()}));list.append(card)})}
+q.oninput=draw;draw();panel("Tasks",[root]);}
 function plugs(){
   const catalogue=[
     {id:"wiki",group:"Research",name:"Wikipedia research",info:"Searches encyclopedia articles when you ask Vevin to research a topic. Your search phrase is sent to Wikipedia."},
