@@ -662,7 +662,7 @@ main.empty #form{margin-bottom:18px}
 <p><a href="privacy.html">Privacy policy</a></p>
 <button type="button" id="done">Done</button></dialog>
 <main>
-<header><button id="menu" type="button" aria-label="Open or close sidebar">☰</button><button type="button" id="new" aria-label="Start a new chat"><span aria-hidden="true">＋</span> New chat</button><span class="header-spacer"></span><span class="workspace-label"><span class="workspace-dot"></span> Your AI workspace</span></header>
+<header><button id="menu" type="button" aria-label="Open or close sidebar">☰</button><span id="new" hidden aria-hidden="true"></span><span id="conversation-title" role="heading" aria-level="1">Vevin AI</span><span class="header-spacer"></span><span class="workspace-label"><span class="workspace-dot"></span> Your AI workspace</span></header>
 <div id="chat"><div class="col" id="col"></div></div>
 <form id="form"><button type="button" id="attach" aria-label="Attach a text file">⌁ &nbsp;Attach files</button><input type="file" id="file" hidden accept=".txt,.md,.csv,.json,.js,.py,.html,.css"><textarea id="input" rows="1" placeholder="Ask anything — Vevin is here to think with you." aria-label="Message"></textarea><select id="agent" aria-label="Choose a helper"><option value="">General</option><option value="study">Study helper</option><option value="writing">Writing helper</option><option value="business">Business helper</option><option value="code">Code helper</option></select><button type="button" id="mic" aria-label="Voice typing" hidden>🎤</button><button id="go" aria-label="Send">Send</button></form>
 </main>
@@ -1501,4 +1501,16 @@ document.addEventListener('click',e=>{if(!page.hidden&&!page.contains(e.target)&
 })();
 </script>
 
+<style>
+#new[hidden]{display:none!important}
+#conversation-title{font-size:16px;font-weight:650;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:65vw}
+</style>
+<script>
+(()=>{const title=document.getElementById("conversation-title");
+function update(){title.textContent=cur&&cur.msgs&&cur.msgs.length?chatTitle(cur):"Vevin AI";title.title=title.textContent}
+const originalDraw=draw;
+draw=function(){originalDraw();update()};
+update();
+})();
+</script>
 </body></html>
