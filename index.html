@@ -1098,7 +1098,6 @@ function toggleAccountMenu(){
 }
 function openSettings(){
   closeAccountMenu();
-  $("account").textContent="Signed in as "+(session.email||"nobody");
   $("side").classList.remove("open");
   $("set").showModal();
 }
@@ -1371,5 +1370,81 @@ document.addEventListener("click",event=>{
     : null;
   if(logo) window.location.reload();
 });
+</script>
+<style>
+#set[open]{display:grid;grid-template-columns:240px minmax(0,1fr)}
+#set{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#15171b;color:#e8eaed;color-scheme:dark;overflow:hidden}
+#set nav{border-right:1px solid #212327;padding:14px 10px;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
+#set input[type=search],#set input[type=text]{background:#1b1d21;color:inherit;border:1px solid #33353b;border-radius:12px;padding:10px 12px;width:100%;box-sizing:border-box}
+#set nav button{background:none;border:0;color:inherit;text-align:left;padding:10px 12px;border-radius:10px;cursor:pointer}
+#set nav button[aria-current=true]{background:#202226}
+#set .body{overflow-y:auto;padding:28px clamp(16px,5vw,64px)}
+#set .card{background:#1b1d21;border:1px solid #212327;border-radius:18px;padding:4px 20px;max-width:900px;margin-bottom:28px}
+#set .row{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 0;border-bottom:1px solid #212327;margin:0}
+#set .row:last-child{border:0}
+#set .row input[type=text]{max-width:320px}
+#set .x{position:absolute;top:14px;right:18px;width:38px;height:38px;border-radius:50%;background:#1b1d21;color:inherit;border:1px solid #33353b;cursor:pointer;z-index:1}
+#set .pic{width:52px;height:52px;border-radius:50%;background:#b85c4c center/cover;display:grid;place-items:center;cursor:pointer;font-weight:700}
+@media (max-width:700px){#set[open]{grid-template-columns:1fr;grid-template-rows:auto 1fr}#set nav{flex-direction:row;overflow-x:auto;padding-right:64px}#set nav input{min-width:150px}}
+</style>
+<script>
+(()=>{
+const dlg=$("set"),key="vevin_profile_"+(session.email||"guest");
+let me={};try{me=JSON.parse(localStorage.getItem(key))||{}}catch{}
+const keep=()=>{try{localStorage.setItem(key,JSON.stringify(me))}catch{}show()};
+const row=(label,node)=>{const r=el("div","row");r.append(el("span","",label),node);return r};
+const card=(...rows)=>{const c=el("div","card");c.append(...rows);return c};
+const fields=[];const field=(k,hint)=>{const i=el("input");i.type="text";i.maxLength=60;i.placeholder=hint;i.value=me[k]||"";i.setAttribute("aria-label",hint);i.onchange=()=>{me[k]=i.value.trim();keep();if(session.token)push({[k]:me[k]})};fields.push([i,k]);return i};
+const pic=el("label","pic"),file=el("input");file.type="file";file.accept="image/*";file.hidden=true;
+file.onchange=async()=>{try{const img=await createImageBitmap(file.files[0]),c=document.createElement("canvas"),s=Math.min(img.width,img.height);c.width=c.height=128;c.getContext("2d").drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,128,128);me.pic=c.toDataURL("image/jpeg",.85);keep();if(session.token)push({pic:me.pic})}catch{alert("That picture couldn’t be used.")}};
+function show(){
+ const initials=$("account-avatar").dataset.initials||($("account-avatar").dataset.initials=$("account-avatar").textContent);
+ for(const a of [pic,$("account-avatar"),$("menu-avatar")]){a.textContent=me.pic?"":initials;a.style.background=me.pic?`center/cover url(${me.pic})`:""}
+ pic.append(file);
+ $("who").textContent=$("menu-name").textContent=me.name||session.email||"Signed out";
+}
+const account=$("account"),theme=$("theme").parentNode,size=$("size").parentNode,bg=$("bg").parentNode,photo=$("photo").parentNode;
+[theme,size,bg,photo].forEach(n=>n.className="row");
+const privacy=el("a","","Privacy policy");privacy.href="privacy.html";
+const pages={
+ Account:[el("h3","","Details"),card(row("Profile picture",pic),row("Full name",field("name","Your name")),row("Username",field("username","Choose a username")),row("Email",el("span","",session.email||"Not signed in"))),el("p","","Name, username and picture are saved on this device only."),el("h3","","Your subscription"),card(row("Plan",el("strong","","Free")))],
+ Preferences:[card(theme,size,bg,photo,row("Background",$("plain")))],
+ Plugins:[card(row("Research and utility tools",button("Open plugins",()=>{dlg.close();plugs()})))],
+ "Data and privacy":[card(row("Chats",$("wipe")),row("Session",$("out")),row("Privacy",privacy))]
+};
+const call=async(path,data)=>{const r=await fetch(API+"/account/"+path,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.token},body:JSON.stringify(data||{})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Not available yet.");return d};
+let cloud=false;
+const note=el("p","","");
+const phone=field("phone","Phone number (optional, not verified)");
+pages.Account[1].append(row("Phone",phone));pages.Account[2]=note;
+const memList=el("div"),memOn=el("input"),memNew=el("input"),devList=el("div");
+memOn.type="checkbox";memNew.type="text";memNew.maxLength=200;memNew.placeholder="e.g. I prefer short answers";
+const push=async d=>{try{Object.assign(me,await call("save",d));cloud=true;paint()}catch(e){note.textContent="Sync isn’t available: "+e.message}};
+function paint(){
+ memOn.checked=!!me.memoryOn;
+ memList.replaceChildren(...(me.memories||[]).map((m,i)=>row(m,button("Delete",()=>push({memories:me.memories.filter((_,n)=>n!==i)})))));
+ for(const [input,k] of fields)input.value=me[k]||"";
+ show();
+}
+memOn.onchange=()=>push({memoryOn:memOn.checked});
+pages.Memory=[el("p","","Vevin uses only the facts you add here. Delete them any time."),card(row("Use memory in replies",memOn),row("New fact",memNew),row("",button("Save fact",()=>{const v=memNew.value.trim();if(v){memNew.value="";push({memories:[...(me.memories||[]),v]})}}))),card(memList)];
+pages.Devices=[card(devList),button("Sign out other devices",async()=>{if(!confirm("Sign out everywhere else?"))return;try{await call("signout-others");devices()}catch(e){alert(e.message)}})];
+async function devices(){try{const d=await call("devices");devList.replaceChildren(...d.devices.map(x=>row((x.agent.match(/Android|iPhone|iPad|Windows|Mac OS|Linux/)||["Unknown device"])[0]+(x.current?" (this device)":""),el("span","",x.created?new Date(x.created).toLocaleDateString():"Earlier sign-in"))))}catch(e){devList.textContent="Not available yet."}}
+const ping=el("input");ping.type="checkbox";ping.checked=localStorage.getItem("vevin_notify")==="1"&&window.Notification?.permission==="granted";
+ping.onchange=async()=>{if(ping.checked)ping.checked=!!window.Notification&&await Notification.requestPermission()==="granted";localStorage.setItem("vevin_notify",ping.checked?"1":"0")};
+pages.Notifications=[card(row("Tell me when a reply is ready and I’m on another tab",ping))];
+let busy=false;setInterval(()=>{const now=!!ctl;if(busy&&!now&&document.hidden&&ping.checked){try{new Notification("Vevin",{body:"Your reply is ready."})}catch{}}busy=now},700);
+if(session.token){call("get").then(d=>{Object.assign(me,d);cloud=true;paint();note.textContent="Your profile syncs across your devices."}).catch(()=>note.textContent="Saved on this device only for now.");devices()}
+const nav=el("nav"),body=el("div","body"),find=el("input"),x=el("button","x","×");
+find.type="search";find.placeholder="Search settings";find.setAttribute("aria-label","Search settings");
+x.type="button";x.setAttribute("aria-label","Close settings");x.onclick=()=>dlg.close();
+nav.append(find);
+const tabs=Object.entries(pages).map(([name,nodes])=>{const b=el("button","",name),page=el("section");b.type="button";page.append(el("h2","",name),...nodes);body.append(page);b.onclick=()=>pick(name);nav.append(b);return{name,b,page}});
+function pick(name){tabs.forEach(t=>{t.page.hidden=t.name!==name;t.b.setAttribute("aria-current",t.name===name)});body.scrollTop=0}
+find.oninput=()=>{const q=find.value.toLowerCase();const hits=tabs.filter(t=>(t.name+t.page.textContent).toLowerCase().includes(q));tabs.forEach(t=>t.b.hidden=!hits.includes(t));if(hits[0])pick(hits[0].name)};
+dlg.replaceChildren(x,nav,body);account.remove();
+x.style.position="absolute";pick("Account");show();
+$("profile-menu").onclick=()=>{pick("Account");openSettings()};
+})();
 </script>
 </body></html>
